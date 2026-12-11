@@ -109,8 +109,14 @@ export default function Sales() {
     const onFocus = () => {
       if (!selected) void loadOrders({ silent: true });
     };
+    const timer = window.setInterval(() => {
+      if (!selected) void loadOrders({ silent: true });
+    }, 15000);
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(timer);
+    };
   }, [loadOrders, selected]);
 
   useEffect(() => {
@@ -193,14 +199,16 @@ export default function Sales() {
     }
   };
 
+  const normalizedQuery = query.trim().toLowerCase();
   const shown = orders.filter(
     (order) =>
       (statusFilter === "All" || order.status === statusFilter) &&
-      `${order.orderNumber} ${order.customerName} ${order.customerEmail} ${order.items
-        .map((item) => item.productName)
-        .join(" ")}`
-        .toLowerCase()
-        .includes(query.toLowerCase())
+      (!normalizedQuery ||
+        `${order.orderNumber} ${order.customerName} ${order.customerEmail} ${order.customerPhone} ${order.paymentMethod} ${order.paymentStatus} ${order.status} ${order.totalAmount} ${order.deliveryAddress} ${order.items
+          .map((item) => item.productName)
+          .join(" ")}`
+          .toLowerCase()
+          .includes(normalizedQuery))
   );
 
   const now = new Date();

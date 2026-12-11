@@ -220,6 +220,7 @@ export default function Dashboard({ onNavigate, onLowStock }) {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
+  const [recentQuery, setRecentQuery] = useState("");
   const [hoveredIdx, setHoveredIdx] = useState(null);
 
   const loadDashboard = useCallback(async ({ silent = false } = {}) => {
@@ -245,8 +246,12 @@ export default function Dashboard({ onNavigate, onLowStock }) {
   useEffect(() => {
     void loadDashboard({ silent: Boolean(adminApi.getCached("/api/admin/dashboard")) });
     const onFocus = () => void loadDashboard({ silent: true });
+    const timer = window.setInterval(() => void loadDashboard({ silent: true }), 15000);
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(timer);
+    };
   }, [loadDashboard]);
 
   const productMap = useMemo(
@@ -428,7 +433,14 @@ export default function Dashboard({ onNavigate, onLowStock }) {
   const activePoint = hoveredIdx !== null && points[hoveredIdx] ? points[hoveredIdx] : null;
   const labelStride = points.length > 8 ? 2 : 1;
 
-  const recentOrderRows = filteredOrders;
+  const normalizedRecentQuery = recentQuery.trim().toLowerCase();
+  const recentOrderRows = normalizedRecentQuery
+    ? filteredOrders.filter((order) =>
+        `${order.orderNumber} ${order.customerName} ${order.customerEmail} ${order.status} ${order.totalAmount} ${order.paymentMethod}`
+          .toLowerCase()
+          .includes(normalizedRecentQuery)
+      )
+    : filteredOrders;
 
   return (
     <>
@@ -776,9 +788,17 @@ export default function Dashboard({ onNavigate, onLowStock }) {
             <h2>Recent Orders</h2>
             <p>Order ID, customer name, date, amount, and status synchronized with Supabase</p>
           </div>
-          <button className="text-action" onClick={() => onNavigate("sales")}>
-            View all orders
-          </button>
+          <div className="header-actions">
+            <input
+              className="filter-pill sales-search"
+              value={recentQuery}
+              onChange={(e) => setRecentQuery(e.target.value)}
+              placeholder="Search recent orders or customers..."
+            />
+            <button className="text-action" onClick={() => onNavigate("sales")}>
+              View all orders
+            </button>
+          </div>
         </div>
         {recentOrderRows.length ? (
           <Table

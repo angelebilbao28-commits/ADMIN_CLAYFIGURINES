@@ -132,7 +132,7 @@ router.get("/products", async (req, res, next) => {
         .from("categories")
         .select("category_id, category_name, is_active")
         .eq("is_active", true),
-      fetchAllPaginated("orders", "order_id, order_status"),
+      fetchAllPaginated("orders", "order_id, status"),
       fetchAllPaginated("order_items", "product_id, order_id, quantity"),
     ]);
 
@@ -145,7 +145,7 @@ router.get("/products", async (req, res, next) => {
 
     const cancelledOrderIds = new Set(
       allOrders
-        .filter((o) => String(o.order_status || "").trim().toLowerCase() === "cancelled")
+        .filter((o) => String(o.status || "").trim().toLowerCase() === "cancelled")
         .map((o) => String(o.order_id))
     );
 

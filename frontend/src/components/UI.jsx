@@ -164,6 +164,10 @@ export function Table({ headers, rows = [], pageSize = 10 }) {
   const safePage = Math.min(page, totalPages);
 
   useEffect(() => {
+    setPage(1);
+  }, [totalRows]);
+
+  useEffect(() => {
     if (page > totalPages) {
       setPage(totalPages);
     }

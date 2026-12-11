@@ -17,7 +17,7 @@ const port = Number(process.env.PORT || 3001);
 const configuredOrigins = [process.env.FRONTEND_URL, process.env.STOREFRONT_URL]
   .filter(Boolean)
   .flatMap((value) => value.split(","))
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
 const allowedOrigins = new Set([
