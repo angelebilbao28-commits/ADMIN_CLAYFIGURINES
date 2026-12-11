@@ -1,0 +1,245 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Shell from "./components/Layout";
+import Customers from "./pages/Customers";
+import Dashboard from "./pages/Dashboard";
+import Inventory from "./pages/Inventory";
+import Login from "./pages/Login";
+import Products from "./pages/Products";
+import Reports from "./pages/Reports";
+import ResetPassword from "./pages/ResetPassword";
+import Sales from "./pages/Sales";
+import Settings from "./pages/Settings";
+import Staff from "./pages/Staff";
+import Suppliers from "./pages/Suppliers";
+import SuperAdmin from "./pages/SuperAdmin";
+import SuperAdminLogin from "./pages/SuperAdminLogin";
+import adminApi, { clearStoredSession, getStoredSession, saveStoredSession } from "./services/api";
+import { setActiveCurrency } from "./utils/currency";
+import superAdminApi, {
+  clearSuperStoredSession,
+  getSuperStoredSession,
+  saveSuperStoredSession,
+} from "./services/superAdminApi";
+
+export default function App() {
+  const initialIsSuperRoute = window.location.pathname.startsWith("/super-admin");
+  const [view, setView] = useState(initialIsSuperRoute ? "super-admin-login" : "login");
+  const [authChecking, setAuthChecking] = useState(true);
+  const [manager, setManager] = useState(null);
+  const [superAdmin, setSuperAdmin] = useState(null);
+  const [organization, setOrganization] = useState(null);
+  const [recoveryToken, setRecoveryToken] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const hash = window.location.hash || "";
+    const hashParams = new URLSearchParams(hash.replace(/^#/, ""));
+    const hashAccessToken = hashParams.get("access_token") || "";
+    const isRecovery =
+      window.location.pathname.endsWith("/reset-password") ||
+      hash.includes("type=recovery");
+
+    if (isRecovery) {
+      if (hashAccessToken) {
+        setRecoveryToken(hashAccessToken);
+        window.history.replaceState({}, "", "/reset-password");
+      }
+      setView("reset-password");
+      setAuthChecking(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    if (window.location.pathname.startsWith("/super-admin")) {
+      const superSession = getSuperStoredSession();
+      if (!superSession?.accessToken) {
+        setView("super-admin-login");
+        setAuthChecking(false);
+        return () => {
+          active = false;
+        };
+      }
+      superAdminApi
+        .getMe()
+        .then((data) => {
+          if (!active) return;
+          setSuperAdmin(data.superAdmin || null);
+          setView("super-admin");
+        })
+        .catch(() => {
+          clearSuperStoredSession();
+          if (active) {
+            setSuperAdmin(null);
+            setView("super-admin-login");
+          }
+        })
+        .finally(() => {
+          if (active) setAuthChecking(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
+    const session = getStoredSession();
+    if (!session?.accessToken) {
+      setAuthChecking(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    adminApi
+      .getMe()
+      .then((data) => {
+        if (!active) return;
+        setManager(data.manager || null);
+        setOrganization(data.organization || null);
+        setActiveCurrency(data.organization?.currency_code || "PHP");
+        setView("dashboard");
+        void adminApi.prefetchAll();
+      })
+      .catch(() => {
+        clearStoredSession();
+        if (active) {
+          setManager(null);
+          setView("login");
+        }
+      })
+      .finally(() => {
+        if (active) setAuthChecking(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const login = useCallback(async (email, password) => {
+    try {
+      const data = await adminApi.login(email, password);
+      if (data?.session?.accessToken) {
+        saveStoredSession(data.session);
+      }
+      setManager(data.manager || null);
+      setOrganization(data.organization || null);
+      setActiveCurrency(data.organization?.currency_code || "PHP");
+      setView("dashboard");
+      void adminApi.prefetchAll();
+      return null;
+    } catch (err) {
+      return err?.message || "Unable to sign in.";
+    }
+  }, []);
+
+  const loginSuperAdmin = useCallback(async (email, password) => {
+    try {
+      const data = await superAdminApi.login(email, password);
+      if (data?.session?.accessToken) {
+        saveSuperStoredSession(data.session);
+      }
+      setSuperAdmin(data.superAdmin || null);
+      setView("super-admin");
+      return null;
+    } catch (err) {
+      return err?.message || "Unable to sign in.";
+    }
+  }, []);
+
+  const logout = useCallback(() => {
+    void adminApi.logout().catch(() => {});
+    clearStoredSession();
+    setManager(null);
+    setView("login");
+  }, []);
+
+  const logoutSuperAdmin = useCallback(() => {
+    void superAdminApi.logout().catch(() => {});
+    clearSuperStoredSession();
+    setSuperAdmin(null);
+    setView("super-admin-login");
+  }, []);
+
+  const backToOrgLogin = useCallback(() => {
+    window.history.pushState({}, "", "/");
+    setView(manager ? "dashboard" : "login");
+  }, [manager]);
+
+  const currencyCode = organization?.currency_code || "PHP";
+  setActiveCurrency(currencyCode);
+
+  const content = useMemo(() => {
+    if (view === "dashboard") {
+      return <Dashboard key={`dash-${currencyCode}`} onNavigate={setView} onLowStock={() => setView("inventory")} />;
+    }
+    if (view === "products") return <Products key={`prod-${currencyCode}`} />;
+    if (view === "customers") return <Customers key={`cust-${currencyCode}`} />;
+    if (view === "sales") return <Sales key={`sales-${currencyCode}`} />;
+    if (view === "inventory") return <Inventory key={`inv-${currencyCode}`} />;
+    if (view === "suppliers") return <Suppliers key={`sup-${currencyCode}`} />;
+    if (view === "reports") return <Reports key={`rep-${currencyCode}`} />;
+    if (view === "staff") return <Staff currentUserId={manager?.id} />;
+    if (view === "settings") {
+      return (
+        <Settings
+          onLogout={logout}
+          onManagerUpdated={setManager}
+          onOrganizationUpdated={(nextOrg) => {
+            setOrganization(nextOrg);
+            setActiveCurrency(nextOrg?.currency_code || "PHP");
+          }}
+        />
+      );
+    }
+    return null;
+  }, [view, manager?.id, logout, currencyCode]);
+
+  if (authChecking) {
+    return (
+      <div className="login-page">
+        <div className="login-card">
+          <img src="/assets/32708.png" alt="MiniLikha" />
+          <span className="login-brandline">CLAY FIGURINES</span>
+          <div className="data-state">
+            <b>Verifying session…</b>
+            <span>Connecting to the MINILIKHA server.</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (view === "super-admin-login") {
+    return <SuperAdminLogin onLogin={loginSuperAdmin} onBackToOrgLogin={backToOrgLogin} />;
+  }
+  if (view === "super-admin") {
+    return <SuperAdmin superAdmin={superAdmin} onLogout={logoutSuperAdmin} />;
+  }
+  if (view === "login") {
+    return <Login onLogin={login} />;
+  }
+  if (view === "reset-password") {
+    return (
+      <ResetPassword
+        recoveryToken={recoveryToken}
+        onComplete={() => {
+          setRecoveryToken("");
+          setView("login");
+        }}
+      />
+    );
+  }
+
+  return (
+    <Shell
+      view={view}
+      onNavigate={setView}
+      onLogout={logout}
+      manager={manager}
+      organization={organization}
+    >
+      {content}
+    </Shell>
+  );
+}
