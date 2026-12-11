@@ -378,6 +378,9 @@ router.get("/google", async (req, res, next) => {
       options: {
         redirectTo,
         skipBrowserRedirect: true,
+        queryParams: {
+          prompt: "select_account",
+        },
       },
     });
 
