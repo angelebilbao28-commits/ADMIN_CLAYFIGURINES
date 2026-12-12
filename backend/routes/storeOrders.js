@@ -163,8 +163,8 @@ router.post("/", async (req, res, next) => {
 
     subtotal = Number(subtotal.toFixed(2));
     const totalQuantity = verifiedItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-    const selectedShipping = getShippingOption(orderInput.shippingOption);
-    const shipping = Number(selectedShipping.fee.toFixed(2));
+    const chosenShipping = getShippingOption(orderInput.shippingOption);
+    const shipping = Number(chosenShipping.fee || 0);
     const discount = calculateBulkDiscount(subtotal, totalQuantity);
     const totalAmount = Number(Math.max(0, subtotal + shipping - discount).toFixed(2));
 
@@ -212,12 +212,12 @@ router.post("/", async (req, res, next) => {
         delivery_instructions: orderInput.deliveryInstructions,
         payment_method: orderInput.paymentMethod,
         payment_reference: orderInput.paymentReference,
-        shipping_option: selectedShipping.id,
-        logistics_status: "Order Placed",
         subtotal,
         shipping,
         discount,
         total_amount: totalAmount,
+        shipping_option: chosenShipping.id,
+        logistics_status: "Order Placed",
         ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
       };
 

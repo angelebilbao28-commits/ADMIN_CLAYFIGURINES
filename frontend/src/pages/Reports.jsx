@@ -80,6 +80,7 @@ export default function Reports() {
   });
 
   const customerSales = new Map();
+  const courierSales = new Map();
   valid.forEach((order) => {
     const current = customerSales.get(order.user_id) ?? {
       name: customerMap.get(order.user_id)?.full_name || order.customer_name,
@@ -89,15 +90,12 @@ export default function Reports() {
     current.orders += 1;
     current.spent += Number(order.total_amount);
     customerSales.set(order.user_id, current);
-  });
 
-  const courierSales = new Map();
-  valid.forEach((order) => {
-    const courier = order.shipping_option || "Store pickup";
-    const current = courierSales.get(courier) ?? { orders: 0, shipping: 0 };
-    current.orders += 1;
-    current.shipping += Number(order.shipping || 0);
-    courierSales.set(courier, current);
+    const courierName = order.shipping_option || "Store pickup";
+    const cStats = courierSales.get(courierName) ?? { orders: 0, shippingTotal: 0 };
+    cStats.orders += 1;
+    cStats.shippingTotal += Number(order.shipping || 0);
+    courierSales.set(courierName, cStats);
   });
 
   const registeredCustomerIds = new Set(customers.map((customer) => customer.id));
@@ -163,14 +161,13 @@ export default function Reports() {
               onClick={() =>
                 exportCsv(
                   `minilikha-sales-${from || "all"}-${to || "all"}.csv`,
-                  ["Order Number", "Customer", "Date", "Status", "Payment Status", "Courier", "Subtotal", "Shipping", "Discount", "Total"],
+                  ["Order Number", "Customer", "Date", "Status", "Payment Status", "Subtotal", "Shipping", "Discount", "Total"],
                   filtered.map((o) => [
                     o.order_number,
                     o.customer_name,
                     o.created_at,
                     o.status,
                     o.payment_status ?? "unverified",
-                    o.shipping_option || "Store pickup",
                     o.subtotal,
                     o.shipping,
                     o.discount,
@@ -226,7 +223,7 @@ export default function Reports() {
 
           {filtered.length ? (
             <Table
-              headers={["ORDER", "CUSTOMER", "DATE", "STATUS", "COURIER", "SUBTOTAL", "SHIPPING", "DISCOUNT", "TOTAL"]}
+              headers={["ORDER", "CUSTOMER", "DATE", "STATUS", "SUBTOTAL", "SHIPPING", "DISCOUNT", "TOTAL"]}
               rows={filtered.map((order) => [
                 order.order_number,
                 order.customer_name,
@@ -234,7 +231,6 @@ export default function Reports() {
                 <Status tone={order.status.toLowerCase() === "cancelled" ? "gray" : "green"}>
                   {order.status}
                 </Status>,
-                order.shipping_option || "Store pickup",
                 peso(order.subtotal),
                 peso(order.shipping),
                 peso(order.discount),
@@ -305,13 +301,13 @@ export default function Reports() {
               <h2>Shipping by Courier</h2>
               {courierSales.size ? (
                 <Table
-                  headers={["COURIER", "ORDERS", "SHIPPING FEES"]}
+                  headers={["COURIER / OPTION", "ORDERS", "TOTAL SHIPPING"]}
                   rows={[...courierSales.entries()]
                     .sort((a, b) => b[1].orders - a[1].orders)
-                    .map(([courier, stats]) => [courier, stats.orders, peso(stats.shipping)])}
+                    .map(([name, stats]) => [name, stats.orders, peso(stats.shippingTotal)])}
                 />
               ) : (
-                <div className="empty-state">No courier shipping data in this period.</div>
+                <div className="empty-state">No shipping records in this period.</div>
               )}
             </section>
 

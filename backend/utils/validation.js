@@ -59,6 +59,7 @@ export function validateOrderPayload(body) {
   const deliveryInstructions = cleanString(raw.deliveryInstructions, 500);
   const paymentMethod = cleanString(raw.paymentMethod, 50);
   const paymentReference = cleanString(raw.paymentReference, 120);
+  const shippingOption = cleanString(raw.shippingOption || "Store pickup", 60) || "Store pickup";
 
   if (!customerName || customerName.length < 2) {
     errors.push("Customer full name is required.");
@@ -131,9 +132,9 @@ export function validateOrderPayload(body) {
       province,
       postalCode,
       deliveryInstructions: deliveryInstructions || null,
-      shippingOption: cleanString(raw.shippingOption || "Store pickup", 60) || "Store pickup",
       paymentMethod,
       paymentReference: paymentMethod === "Cash on Delivery" ? null : paymentReference || null,
+      shippingOption,
       items,
     },
   };
@@ -197,12 +198,12 @@ export function mapOrderRow(row) {
     paymentReference: paymentMethod === "Cash on Delivery" ? "" : String(row.payment_reference || ""),
     subtotal: Number(row.subtotal),
     shipping: Number(row.shipping),
-    shippingOption: String(row.shipping_option || "Store pickup"),
-    trackingNumber: String(row.tracking_number || ""),
-    logisticsStatus: String(row.logistics_status || ""),
-    courierNotes: String(row.courier_notes || ""),
     discount: Number(row.discount),
     total: Number(row.total_amount),
+    shippingOption: String(row.shipping_option || "Store pickup"),
+    trackingNumber: String(row.tracking_number || ""),
+    logisticsStatus: String(row.logistics_status || "Order Placed"),
+    courierNotes: String(row.courier_notes || ""),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at || row.created_at),
     statusHistory: Array.isArray(row.status_history)

@@ -5,6 +5,7 @@ const nav = [
   { view: "products", label: "Product Management" },
   { view: "customers", label: "Customer Management" },
   { view: "sales", label: "Sales Management" },
+  { view: "logistics", label: "Logistics" },
   { view: "inventory", label: "Inventory & Raw Materials" },
   { view: "suppliers", label: "Suppliers" },
   { view: "reports", label: "Reports" },

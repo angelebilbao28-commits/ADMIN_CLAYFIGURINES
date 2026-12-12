@@ -8,6 +8,10 @@ import {
 } from "../config/supabase.js";
 import { httpError, loadStaffById } from "../middleware/auth.js";
 import {
+  LOGISTICS_STATUSES,
+  getShippingOption,
+} from "../utils/pricing.js";
+import {
   KV_NEW_ARRIVALS,
   KV_ORG_SETTINGS_EXT,
   getMergedOrganizationSettings,
@@ -882,28 +886,46 @@ export async function updateOrderLogistics(req, res, next) {
     }
 
     const body = req.body || {};
-    const shippingOption = cleanString(body.shipping_option || order.shipping_option || "Store pickup", 60);
-    const trackingNumber = cleanString(body.tracking_number || "", 120) || null;
-    const logisticsStatus = cleanString(body.logistics_status || order.logistics_status || "Order Placed", 80);
-    const courierNotes = cleanString(body.courier_notes || "", 500) || null;
+    const patch = {
+      updated_at: new Date().toISOString(),
+    };
+
+    if (body.shipping_option !== undefined) {
+      const option = getShippingOption(body.shipping_option);
+      patch.shipping_option = option.id;
+    }
+
+    if (body.tracking_number !== undefined) {
+      patch.tracking_number = cleanString(body.tracking_number || "", 120) || null;
+    }
+
+    if (body.logistics_status !== undefined) {
+      const rawLogistics = cleanString(body.logistics_status, 60);
+      const matchedStatus = LOGISTICS_STATUSES.find(
+        (s) => s.toLowerCase() === rawLogistics.toLowerCase()
+      );
+      if (!matchedStatus) {
+        throw httpError(400, "Unsupported logistics status.");
+      }
+      patch.logistics_status = matchedStatus;
+    }
+
+    if (body.courier_notes !== undefined) {
+      patch.courier_notes = cleanString(body.courier_notes || "", 500) || null;
+    }
 
     const updated = unwrap(
       await supabaseAdmin
         .from("orders")
-        .update({
-          shipping_option: shippingOption,
-          tracking_number: trackingNumber,
-          logistics_status: logisticsStatus,
-          courier_notes: courierNotes,
-          updated_at: new Date().toISOString(),
-        })
+        .update(patch)
         .eq("order_id", id)
         .select()
         .single(),
       "Unable to update order logistics."
     );
 
-    return res.json({ order: updated });
+    const statusHistory = await getOrderStatusHistory(id, updated);
+    return res.json({ order: { ...updated, status_history: statusHistory, statusHistory } });
   } catch (err) {
     return next(err);
   }
