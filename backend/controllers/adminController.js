@@ -1499,13 +1499,16 @@ export async function deleteRawMaterial(req, res, next) {
 
 export async function getReports(_req, res, next) {
   try {
-    const [o, i, p, c, cu, m] = await Promise.all([
+    const [o, i, p, c, cu, m, tx] = await Promise.all([
       fetchAllRows(() => supabaseAdmin.from("orders").select("*").order("created_at", { ascending: false })),
       fetchAllRows(() => supabaseAdmin.from("order_items").select("*")),
       supabaseAdmin.from("products").select("*"),
       supabaseAdmin.from("categories").select("*"),
       fetchAllRows(() => supabaseAdmin.from("customers").select("*")),
       supabaseAdmin.from("raw_materials").select("*"),
+      fetchAllRows(() =>
+        supabaseAdmin.from("inventory_transactions").select("*").order("created_at", { ascending: false })
+      ).catch(() => ({ data: [], error: null })),
     ]);
 
     const customers = unwrap(cu, "Unable to load customers.");
@@ -1515,6 +1518,7 @@ export async function getReports(_req, res, next) {
     const products = await attachProductNewArrivals(
       unwrap(p, "Unable to load products.")
     );
+    const inventoryTransactions = tx?.error ? [] : tx?.data || [];
 
     return res.json({
       orders: unwrap(o, "Unable to load orders."),
@@ -1524,7 +1528,7 @@ export async function getReports(_req, res, next) {
       customers,
       profiles: customers,
       raw_materials: rawMaterials,
-      inventory_transactions: [],
+      inventory_transactions: inventoryTransactions,
     });
   } catch (err) {
     return next(err);

@@ -92,7 +92,10 @@ export default function Reports() {
   });
 
   const registeredCustomerIds = new Set(customers.map((customer) => customer.id));
-  const revenue = valid.reduce((sum, order) => sum + Number(order.total_amount), 0);
+  const revenue = valid.reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+  const grossSubtotal = valid.reduce((sum, order) => sum + Number(order.subtotal || 0), 0);
+  const totalShipping = valid.reduce((sum, order) => sum + Number(order.shipping || 0), 0);
+  const totalDiscount = valid.reduce((sum, order) => sum + Number(order.discount || 0), 0);
   const rawBalances = materials.map((material) => ({
     ...material,
     available: Number(material.quantity_available ?? 0),
@@ -143,6 +146,9 @@ export default function Reports() {
                 <input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
               </label>
             </div>
+            <button className="button secondary" type="button" onClick={() => void load()}>
+              Refresh
+            </button>
             <button
               className="button secondary"
               onClick={() =>
@@ -187,6 +193,24 @@ export default function Reports() {
               label="Average Order Value"
               value={peso(valid.length ? revenue / valid.length : 0)}
               detail={`${registeredCustomerIds.size} registered customers`}
+            />
+          </div>
+
+          <div className="kpi-row three">
+            <Kpi
+              label="Gross Subtotal"
+              value={peso(grossSubtotal)}
+              detail="Item totals before shipping & discounts"
+            />
+            <Kpi
+              label="Total Shipping Fees"
+              value={peso(totalShipping)}
+              detail={`${valid.filter((o) => Number(o.shipping || 0) > 0).length} orders with shipping`}
+            />
+            <Kpi
+              label="Total Discounts"
+              value={peso(totalDiscount)}
+              detail={`${valid.filter((o) => Number(o.discount || 0) > 0).length} discounted orders`}
             />
           </div>
 
