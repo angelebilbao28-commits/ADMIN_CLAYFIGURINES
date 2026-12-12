@@ -21,6 +21,10 @@ import {
   uploadPaymentProofFile,
 } from "../services/paymentProofs.js";
 import {
+  calculateBulkDiscount,
+  calculateShippingFee,
+} from "../utils/pricing.js";
+import {
   cleanString,
   generateOrderNumber,
   mapOrderRow,
@@ -158,8 +162,12 @@ router.post("/", async (req, res, next) => {
     }
 
     subtotal = Number(subtotal.toFixed(2));
-    const shipping = 0;
-    const discount = 0;
+    const totalQuantity = verifiedItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+    const { fee: shipping } = calculateShippingFee({
+      province: orderInput.province,
+      city: orderInput.city,
+    });
+    const discount = calculateBulkDiscount(subtotal, totalQuantity);
     const totalAmount = Number(Math.max(0, subtotal + shipping - discount).toFixed(2));
 
     // Prevent rapid accidental double-clicks producing identical orders within 10s
