@@ -4,6 +4,7 @@ import Customers from "./pages/Customers";
 import Dashboard from "./pages/Dashboard";
 import Inventory from "./pages/Inventory";
 import Login from "./pages/Login";
+import Logistics from "./pages/Logistics";
 import Products from "./pages/Products";
 import Reports from "./pages/Reports";
 import ResetPassword from "./pages/ResetPassword";
@@ -269,6 +270,7 @@ export default function App() {
     if (view === "products") return <Products key={`prod-${currencyCode}`} />;
     if (view === "customers") return <Customers key={`cust-${currencyCode}`} />;
     if (view === "sales") return <Sales key={`sales-${currencyCode}`} />;
+    if (view === "logistics") return <Logistics key={`log-${currencyCode}`} />;
     if (view === "inventory") return <Inventory key={`inv-${currencyCode}`} />;
     if (view === "suppliers") return <Suppliers key={`sup-${currencyCode}`} />;
     if (view === "reports") return <Reports key={`rep-${currencyCode}`} />;
