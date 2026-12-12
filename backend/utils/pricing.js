@@ -27,6 +27,7 @@ const VISAYAS_KEYWORDS = [
   "iloilo",
   "leyte",
   "negros",
+  "neg occ",
   "northern samar",
   "samar",
   "siquijor",

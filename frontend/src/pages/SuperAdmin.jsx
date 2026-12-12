@@ -85,6 +85,8 @@ export default function SuperAdmin({ superAdmin, onLogout }) {
 
   const validOrders = orders.filter((o) => String(o.status || "").toLowerCase() !== "cancelled");
   const totalRevenue = validOrders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+  const totalShipping = validOrders.reduce((sum, o) => sum + Number(o.shipping || 0), 0);
+  const totalDiscount = validOrders.reduce((sum, o) => sum + Number(o.discount || 0), 0);
   const totalStockUnits = products.reduce((sum, p) => sum + Number(p.stock_quantity || 0), 0);
 
   const saveOrganizationName = async (event) => {
@@ -371,6 +373,14 @@ export default function SuperAdmin({ superAdmin, onLogout }) {
                       <span>
                         <small>Inventory Movements</small>
                         <b>{transactions.length}</b>
+                      </span>
+                      <span>
+                        <small>Total Shipping Fees</small>
+                        <b>{peso(totalShipping)}</b>
+                      </span>
+                      <span>
+                        <small>Total Discounts</small>
+                        <b>{peso(totalDiscount)}</b>
                       </span>
                     </div>
                   </section>
