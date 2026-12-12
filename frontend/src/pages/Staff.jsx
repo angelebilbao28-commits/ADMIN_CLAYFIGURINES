@@ -322,6 +322,25 @@ export default function Staff({ currentUserId }) {
     }
   };
 
+  const removeStaff = async (member) => {
+    if (
+      !window.confirm(
+        `Delete staff member "${member.full_name || member.email}"? This will also remove their login account.`
+      )
+    ) {
+      return;
+    }
+    setError("");
+    setMessage("");
+    try {
+      await adminApi.deleteStaff(member.id);
+      setMessage(`${member.full_name || member.email} deleted.`);
+      void load({ silent: true });
+    } catch (err) {
+      setError(err?.message || "Unable to delete staff member.");
+    }
+  };
+
   if (loading) {
     return (
       <>
@@ -420,9 +439,14 @@ export default function Staff({ currentUserId }) {
                   Edit
                 </button>
                 {!isSelf && (
-                  <button type="button" onClick={() => void toggleStatus(member)}>
-                    {isActive ? "Deactivate" : "Activate"}
-                  </button>
+                  <>
+                    <button type="button" onClick={() => void toggleStatus(member)}>
+                      {isActive ? "Deactivate" : "Activate"}
+                    </button>
+                    <button type="button" onClick={() => void removeStaff(member)}>
+                      Delete
+                    </button>
+                  </>
                 )}
               </span>,
             ];

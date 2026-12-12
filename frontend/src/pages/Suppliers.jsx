@@ -240,6 +240,25 @@ export default function Suppliers() {
     }
   };
 
+  const removeSupplier = async (supplier) => {
+    if (
+      !window.confirm(
+        `Delete supplier "${supplier.supplier_name}"? This action cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setError("");
+    setMessage("");
+    try {
+      await adminApi.deleteSupplier(supplier.supplier_id);
+      setMessage(`Supplier "${supplier.supplier_name}" deleted.`);
+      void load({ silent: true });
+    } catch (err) {
+      setError(err?.message || "Unable to delete supplier.");
+    }
+  };
+
   if (loading) {
     return (
       <>
@@ -359,6 +378,9 @@ export default function Suppliers() {
               </button>
               <button type="button" onClick={() => void toggleStatus(s)}>
                 {s.status === "Active" ? "Deactivate" : "Activate"}
+              </button>
+              <button type="button" onClick={() => void removeSupplier(s)}>
+                Delete
               </button>
             </span>,
           ])}

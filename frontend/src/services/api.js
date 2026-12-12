@@ -319,6 +319,8 @@ export const adminApi = {
     apiRequest(`/api/admin/suppliers/${id}`, { method: "PUT", body: payload }),
   toggleSupplierStatus: (id, status) =>
     apiRequest(`/api/admin/suppliers/${id}/status`, { method: "PATCH", body: { status } }),
+  deleteSupplier: (id) =>
+    apiRequest(`/api/admin/suppliers/${id}`, { method: "DELETE" }),
 
   // Staff
   getStaff: () => apiRequest("/api/admin/staff"),
@@ -328,6 +330,8 @@ export const adminApi = {
     apiRequest(`/api/admin/staff/${id}`, { method: "PUT", body: payload }),
   toggleStaffStatus: (id, employment_status) =>
     apiRequest(`/api/admin/staff/${id}/status`, { method: "PATCH", body: { employment_status } }),
+  deleteStaff: (id) =>
+    apiRequest(`/api/admin/staff/${id}`, { method: "DELETE" }),
 
   // Settings
   getSettings: () => apiRequest("/api/admin/settings"),

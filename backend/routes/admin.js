@@ -8,6 +8,8 @@ import {
   createSupplier,
   deleteProduct,
   deleteRawMaterial,
+  deleteStaff,
+  deleteSupplier,
   getCategories,
   getCustomers,
   getDashboard,
@@ -75,6 +77,7 @@ router.get("/suppliers", getSuppliers);
 router.post("/suppliers", createSupplier);
 router.put("/suppliers/:id", updateSupplier);
 router.patch("/suppliers/:id/status", toggleSupplierStatus);
+router.delete("/suppliers/:id", deleteSupplier);
 
 router.get("/reports", getReports);
 
@@ -82,6 +85,7 @@ router.get("/staff", getStaff);
 router.post("/staff", createStaff);
 router.put("/staff/:id", updateStaff);
 router.patch("/staff/:id/status", toggleStaffStatus);
+router.delete("/staff/:id", deleteStaff);
 
 router.get("/settings", getSettings);
 router.put("/settings/profile", updateManagerProfile);

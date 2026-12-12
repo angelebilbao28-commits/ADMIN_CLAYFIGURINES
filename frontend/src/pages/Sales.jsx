@@ -315,12 +315,6 @@ export default function Sales() {
               rows={rows}
             />
           )}
-
-          <section className="panel missing-schema-panel">
-            <p>
-              The uploaded orders schema has no delivery-date column. Delivery dates are not displayed or inferred from another timestamp.
-            </p>
-          </section>
         </>
       )}
 

@@ -1679,6 +1679,50 @@ export async function toggleSupplierStatus(req, res, next) {
   }
 }
 
+export async function deleteSupplier(req, res, next) {
+  try {
+    const id = req.params.id;
+    if (!isValidUuid(id)) {
+      throw httpError(400, "Invalid supplier ID.");
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from("suppliers")
+      .delete()
+      .eq("supplier_id", id)
+      .select("supplier_id")
+      .maybeSingle();
+
+    if (!error) {
+      if (!data) {
+        throw httpError(404, "Supplier not found.");
+      }
+      return res.json({ ok: true, supplier_id: id });
+    }
+
+    if (error.code === "23503") {
+      throw httpError(
+        409,
+        "This supplier is still linked to raw materials. Unlink or delete those materials first."
+      );
+    }
+
+    if (!isMissingTableError(error)) {
+      throw httpError(400, error.message || "Unable to delete supplier.");
+    }
+
+    const list = await getKv(KV_SUPPLIERS, []);
+    const nextList = Array.isArray(list) ? list.filter((s) => String(s.supplier_id) !== id) : [];
+    if (Array.isArray(list) && nextList.length === list.length) {
+      throw httpError(404, "Supplier not found.");
+    }
+    await setKv(KV_SUPPLIERS, nextList);
+    return res.json({ ok: true, supplier_id: id });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function getStaff(_req, res, next) {
   try {
     const staffProfiles = await fetchStaffProfiles();
@@ -1902,6 +1946,41 @@ export async function toggleStaffStatus(req, res, next) {
     const staffProfiles = await fetchStaffProfiles();
     const profile = staffProfiles.find((s) => s.id === id);
     return res.json({ profile });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function deleteStaff(req, res, next) {
+  try {
+    const id = req.params.id;
+    if (!isValidUuid(id)) {
+      throw httpError(400, "Invalid staff ID.");
+    }
+    if (id === req.user.id) {
+      throw httpError(400, "You cannot delete your own active manager account.");
+    }
+
+    const { staff } = await loadStaffById(id);
+    if (!staff) {
+      throw httpError(404, "Staff record not found.");
+    }
+
+    unwrap(
+      await supabaseAdmin.from("staff").delete().eq("staff_id", id),
+      "Unable to delete staff record."
+    );
+
+    const staffMeta = await getKv(KV_STAFF_META, {});
+    if (staffMeta && typeof staffMeta === "object" && id in staffMeta) {
+      const nextMeta = { ...staffMeta };
+      delete nextMeta[id];
+      await setKv(KV_STAFF_META, nextMeta);
+    }
+
+    await supabaseAdmin.auth.admin.deleteUser(id).catch(() => {});
+
+    return res.json({ ok: true, id });
   } catch (err) {
     return next(err);
   }
