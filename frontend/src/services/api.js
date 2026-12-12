@@ -264,6 +264,11 @@ export const adminApi = {
       method: "PATCH",
       body: { status },
     }),
+  updateOrderLogistics: (id, payload) =>
+    apiRequest(`/api/admin/orders/${id}/logistics`, {
+      method: "PATCH",
+      body: payload,
+    }),
   getOrderPaymentProof: (id) =>
     apiRequest(`/api/admin/orders/${id}/payment-proof`),
   verifyOrderPayment: (id, payload) =>

@@ -866,6 +866,49 @@ export async function updateOrderStatus(req, res, next) {
   }
 }
 
+export async function updateOrderLogistics(req, res, next) {
+  try {
+    const id = req.params.id;
+    if (!isValidUuid(id)) {
+      throw httpError(400, "Invalid order ID.");
+    }
+
+    const order = unwrap(
+      await supabaseAdmin.from("orders").select("*").eq("order_id", id).maybeSingle(),
+      "Unable to load order."
+    );
+    if (!order) {
+      throw httpError(404, "Order not found.");
+    }
+
+    const body = req.body || {};
+    const shippingOption = cleanString(body.shipping_option || order.shipping_option || "Store pickup", 60);
+    const trackingNumber = cleanString(body.tracking_number || "", 120) || null;
+    const logisticsStatus = cleanString(body.logistics_status || order.logistics_status || "Order Placed", 80);
+    const courierNotes = cleanString(body.courier_notes || "", 500) || null;
+
+    const updated = unwrap(
+      await supabaseAdmin
+        .from("orders")
+        .update({
+          shipping_option: shippingOption,
+          tracking_number: trackingNumber,
+          logistics_status: logisticsStatus,
+          courier_notes: courierNotes,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("order_id", id)
+        .select()
+        .single(),
+      "Unable to update order logistics."
+    );
+
+    return res.json({ order: updated });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function getInventory(_req, res, next) {
   try {
     const [productsRes, categoriesRes, materialsRes, staffProfiles, suppliers] =

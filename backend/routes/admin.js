@@ -27,6 +27,7 @@ import {
   updateCategory,
   updateFinishedProductStock,
   updateManagerProfile,
+  updateOrderLogistics,
   updateOrderStatus,
   updateOrganizationSettings,
   updateProduct,
@@ -60,6 +61,7 @@ router.get("/customers", getCustomers);
 
 router.get("/orders", getOrders);
 router.patch("/orders/:id/status", updateOrderStatus);
+router.patch("/orders/:id/logistics", updateOrderLogistics);
 router.get("/orders/:id/payment-proof", getOrderPaymentProof);
 router.patch("/orders/:id/payment-status", verifyOrderPayment);
 
