@@ -9,7 +9,7 @@ import {
 import { httpError, loadStaffById } from "../middleware/auth.js";
 import {
   LOGISTICS_STATUSES,
-  getShippingOption,
+  resolveShippingOption,
 } from "../utils/pricing.js";
 import {
   KV_NEW_ARRIVALS,
@@ -29,11 +29,6 @@ import {
   removeMaterialImages,
   uploadMaterialImageFile,
 } from "../services/materialImages.js";
-import {
-  attachLogisticsHistoryToOrders,
-  getLogisticsHistory,
-  recordLogisticsEvent,
-} from "../services/logisticsHistory.js";
 import {
   attachStatusHistoryToOrders,
   getOrderStatusHistory,
@@ -684,8 +679,7 @@ export async function getOrders(_req, res, next) {
     ]);
 
     const rawOrders = unwrap(ordersRes, "Unable to load orders.");
-    const withStatus = await attachStatusHistoryToOrders(rawOrders);
-    const orders = await attachLogisticsHistoryToOrders(withStatus);
+    const orders = await attachStatusHistoryToOrders(rawOrders);
 
     return res.json({
       orders,
@@ -892,41 +886,34 @@ export async function updateOrderLogistics(req, res, next) {
     }
 
     const body = req.body || {};
-    const now = new Date().toISOString();
-    const patch = {
-      updated_at: now,
-    };
+    const patch = { updated_at: new Date().toISOString() };
 
-    if (body.shipping_option !== undefined) {
-      const option = getShippingOption(body.shipping_option);
-      patch.shipping_option = option.id;
+    if (body.shipping_option !== undefined || body.shippingOption !== undefined) {
+      const opt = resolveShippingOption(body.shipping_option ?? body.shippingOption);
+      patch.shipping_option = opt.label;
+      patch.shipping = opt.fee;
+      const subtotal = Number(order.subtotal || 0);
+      const discount = Number(order.discount || 0);
+      patch.total_amount = Number(Math.max(0, subtotal - discount + opt.fee).toFixed(2));
     }
 
-    if (body.tracking_number !== undefined) {
-      patch.tracking_number = cleanString(body.tracking_number || "", 120) || null;
+    if (body.tracking_number !== undefined || body.trackingNumber !== undefined) {
+      const tn = cleanString(body.tracking_number ?? body.trackingNumber ?? "", 120);
+      patch.tracking_number = tn || null;
     }
 
-    let nextLogisticsStatus = order.logistics_status || "Order Placed";
-    if (body.logistics_status !== undefined) {
-      const rawLogistics = cleanString(body.logistics_status, 60);
-      const matchedStatus = LOGISTICS_STATUSES.find(
-        (s) => s.toLowerCase() === rawLogistics.toLowerCase()
-      );
-      if (!matchedStatus) {
+    if (body.logistics_status !== undefined || body.logisticsStatus !== undefined) {
+      const rawLog = cleanString(body.logistics_status ?? body.logisticsStatus ?? "", 60);
+      const matched = LOGISTICS_STATUSES.find((s) => s.toLowerCase() === rawLog.toLowerCase());
+      if (!matched) {
         throw httpError(400, "Unsupported logistics status.");
       }
-      patch.logistics_status = matchedStatus;
-      nextLogisticsStatus = matchedStatus;
+      patch.logistics_status = matched;
     }
 
-    if (body.courier_notes !== undefined) {
-      patch.courier_notes = cleanString(body.courier_notes || "", 500) || null;
-    }
-
-    if (nextLogisticsStatus === "Delivered" && !["Delivered", "Cancelled"].includes(order.status)) {
-      patch.status = "Delivered";
-    } else if (nextLogisticsStatus === "Cancelled" && order.status !== "Cancelled") {
-      patch.status = "Cancelled";
+    if (body.courier_notes !== undefined || body.courierNotes !== undefined) {
+      const notes = cleanString(body.courier_notes ?? body.courierNotes ?? "", 500);
+      patch.courier_notes = notes || null;
     }
 
     const updated = unwrap(
@@ -939,43 +926,8 @@ export async function updateOrderLogistics(req, res, next) {
       "Unable to update order logistics."
     );
 
-    if (patch.status && patch.status !== order.status) {
-      await recordOrderStatusHistory({
-        orderId: id,
-        previousStatus: order.status,
-        newStatus: patch.status,
-        updatedBy: req.user.id,
-        updatedByRole: req.staff?.position || "Manager",
-        notes: patch.courier_notes || `Logistics updated to ${nextLogisticsStatus}`,
-        createdAt: now,
-      });
-    }
-
-    await recordLogisticsEvent({
-      orderId: id,
-      logisticsStatus: updated.logistics_status || nextLogisticsStatus,
-      shippingOption: updated.shipping_option || "Store pickup",
-      trackingNumber: updated.tracking_number || "",
-      notes:
-        updated.courier_notes ||
-        `Shipment updated to ${updated.logistics_status || nextLogisticsStatus}`,
-      updatedBy: req.user.id,
-      createdAt: now,
-    });
-
-    const [statusHistory, logisticsHistory] = await Promise.all([
-      getOrderStatusHistory(id, updated),
-      getLogisticsHistory(id, updated),
-    ]);
-    return res.json({
-      order: {
-        ...updated,
-        status_history: statusHistory,
-        statusHistory,
-        logistics_history: logisticsHistory,
-        logisticsHistory,
-      },
-    });
+    const statusHistory = await getOrderStatusHistory(id, updated);
+    return res.json({ order: { ...updated, status_history: statusHistory, statusHistory } });
   } catch (err) {
     return next(err);
   }

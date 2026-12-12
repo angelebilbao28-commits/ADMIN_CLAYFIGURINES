@@ -2,11 +2,6 @@ import { Router } from "express";
 import { supabaseAdmin } from "../config/supabase.js";
 import { loadStaffById, requireAuth } from "../middleware/auth.js";
 import {
-  attachLogisticsHistoryToOrders,
-  getLogisticsHistory,
-  recordLogisticsEvent,
-} from "../services/logisticsHistory.js";
-import {
   attachStatusHistoryToOrders,
   getOrderStatusHistory,
   recordOrderStatusHistory,
@@ -27,7 +22,8 @@ import {
 } from "../services/paymentProofs.js";
 import {
   calculateBulkDiscount,
-  getShippingOption,
+  calculateShippingFee,
+  generateTrackingNumber,
 } from "../utils/pricing.js";
 import {
   cleanString,
@@ -168,8 +164,9 @@ router.post("/", async (req, res, next) => {
 
     subtotal = Number(subtotal.toFixed(2));
     const totalQuantity = verifiedItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-    const chosenShipping = getShippingOption(orderInput.shippingOption);
-    const shipping = Number(chosenShipping.fee || 0);
+    const { fee: shipping, option: shippingOption } = calculateShippingFee({
+      shippingOption: orderInput.shippingOption,
+    });
     const discount = calculateBulkDiscount(subtotal, totalQuantity);
     const totalAmount = Number(Math.max(0, subtotal + shipping - discount).toFixed(2));
 
@@ -217,12 +214,13 @@ router.post("/", async (req, res, next) => {
         delivery_instructions: orderInput.deliveryInstructions,
         payment_method: orderInput.paymentMethod,
         payment_reference: orderInput.paymentReference,
+        shipping_option: shippingOption,
+        tracking_number: generateTrackingNumber(shippingOption),
+        logistics_status: "Order Placed",
         subtotal,
         shipping,
         discount,
         total_amount: totalAmount,
-        shipping_option: chosenShipping.id,
-        logistics_status: "Order Placed",
         ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
       };
 
@@ -332,29 +330,9 @@ router.post("/", async (req, res, next) => {
       notes: "Order placed by customer",
       createdAt: orderRow.created_at,
     });
-    await recordLogisticsEvent({
-      orderId: orderRow.order_id,
-      logisticsStatus: "Order Placed",
-      shippingOption: orderRow.shipping_option || "Store pickup",
-      trackingNumber: orderRow.tracking_number || "",
-      notes:
-        (orderRow.shipping_option || "Store pickup") === "Store pickup"
-          ? "Order placed for Store pickup."
-          : `Order placed for ${orderRow.shipping_option}.`,
-      updatedBy: req.user.id,
-      createdAt: orderRow.created_at,
-    });
-    const [statusHistory, logisticsHistory] = await Promise.all([
-      getOrderStatusHistory(orderRow.order_id, orderRow),
-      getLogisticsHistory(orderRow.order_id, orderRow),
-    ]);
+    const statusHistory = await getOrderStatusHistory(orderRow.order_id, orderRow);
 
-    const mapped = mapOrderRow({
-      ...orderRow,
-      order_items: itemRows || [],
-      statusHistory,
-      logisticsHistory,
-    });
+    const mapped = mapOrderRow({ ...orderRow, order_items: itemRows || [], statusHistory });
 
     // Create initial payment record (always unverified until Manager verifies)
     const paymentRecord = await savePaymentRecord({
@@ -391,8 +369,7 @@ router.get("/", async (req, res, next) => {
     }
 
     const withHistory = await attachStatusHistoryToOrders(data || []);
-    const withLogistics = await attachLogisticsHistoryToOrders(withHistory);
-    return res.json({ orders: withLogistics.map(mapOrderRow) });
+    return res.json({ orders: withHistory.map(mapOrderRow) });
   } catch (err) {
     return next(err);
   }
@@ -687,11 +664,8 @@ router.get("/:orderNumber", async (req, res, next) => {
       return res.status(404).json({ error: "Order not found." });
     }
 
-    const [statusHistory, logisticsHistory] = await Promise.all([
-      getOrderStatusHistory(data.order_id, data),
-      getLogisticsHistory(data.order_id, data),
-    ]);
-    return res.json({ order: mapOrderRow({ ...data, statusHistory, logisticsHistory }) });
+    const statusHistory = await getOrderStatusHistory(data.order_id, data);
+    return res.json({ order: mapOrderRow({ ...data, statusHistory }) });
   } catch (err) {
     return next(err);
   }

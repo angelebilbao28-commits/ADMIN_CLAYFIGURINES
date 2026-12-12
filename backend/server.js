@@ -32,29 +32,10 @@ const allowedOrigins = new Set([
   "http://127.0.0.1:4174",
 ]);
 
-function isAllowedOrigin(origin) {
-  if (!origin || allowedOrigins.has(origin)) return true;
-  try {
-    const parsed = new URL(origin);
-    if (
-      parsed.protocol === "https:" &&
-      parsed.hostname.endsWith(".vercel.app") &&
-      (parsed.hostname.includes("store-clayfigurines") ||
-        parsed.hostname.includes("miniliha") ||
-        parsed.hostname.includes("minilikha"))
-    ) {
-      return true;
-    }
-  } catch {
-    // Ignore malformed origin
-  }
-  return false;
-}
-
 app.use(
   cors({
     origin(origin, callback) {
-      if (isAllowedOrigin(origin)) {
+      if (!origin || allowedOrigins.has(origin)) {
         return callback(null, true);
       }
       return callback(new Error("Origin not allowed by CORS."));

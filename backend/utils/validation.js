@@ -59,7 +59,7 @@ export function validateOrderPayload(body) {
   const deliveryInstructions = cleanString(raw.deliveryInstructions, 500);
   const paymentMethod = cleanString(raw.paymentMethod, 50);
   const paymentReference = cleanString(raw.paymentReference, 120);
-  const shippingOption = cleanString(raw.shippingOption || "Store pickup", 60) || "Store pickup";
+  const shippingOption = cleanString(raw.shippingOption || raw.shipping_option || "Store pickup", 60);
 
   if (!customerName || customerName.length < 2) {
     errors.push("Customer full name is required.");
@@ -196,19 +196,14 @@ export function mapOrderRow(row) {
     deliveryInstructions: String(row.delivery_instructions || ""),
     paymentMethod,
     paymentReference: paymentMethod === "Cash on Delivery" ? "" : String(row.payment_reference || ""),
-    subtotal: Number(row.subtotal),
-    shipping: Number(row.shipping),
-    discount: Number(row.discount),
-    total: Number(row.total_amount),
     shippingOption: String(row.shipping_option || "Store pickup"),
     trackingNumber: String(row.tracking_number || ""),
     logisticsStatus: String(row.logistics_status || "Order Placed"),
     courierNotes: String(row.courier_notes || ""),
-    logisticsHistory: Array.isArray(row.logistics_history)
-      ? row.logistics_history
-      : Array.isArray(row.logisticsHistory)
-        ? row.logisticsHistory
-        : [],
+    subtotal: Number(row.subtotal),
+    shipping: Number(row.shipping),
+    discount: Number(row.discount),
+    total: Number(row.total_amount),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at || row.created_at),
     statusHistory: Array.isArray(row.status_history)

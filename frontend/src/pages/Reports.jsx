@@ -80,7 +80,6 @@ export default function Reports() {
   });
 
   const customerSales = new Map();
-  const courierSales = new Map();
   valid.forEach((order) => {
     const current = customerSales.get(order.user_id) ?? {
       name: customerMap.get(order.user_id)?.full_name || order.customer_name,
@@ -90,12 +89,6 @@ export default function Reports() {
     current.orders += 1;
     current.spent += Number(order.total_amount);
     customerSales.set(order.user_id, current);
-
-    const courierName = order.shipping_option || "Store pickup";
-    const cStats = courierSales.get(courierName) ?? { orders: 0, shippingTotal: 0 };
-    cStats.orders += 1;
-    cStats.shippingTotal += Number(order.shipping || 0);
-    courierSales.set(courierName, cStats);
   });
 
   const registeredCustomerIds = new Set(customers.map((customer) => customer.id));
@@ -103,6 +96,14 @@ export default function Reports() {
   const grossSubtotal = valid.reduce((sum, order) => sum + Number(order.subtotal || 0), 0);
   const totalShipping = valid.reduce((sum, order) => sum + Number(order.shipping || 0), 0);
   const totalDiscount = valid.reduce((sum, order) => sum + Number(order.discount || 0), 0);
+  const shippingByOption = new Map();
+  valid.forEach((order) => {
+    const optionName = order.shipping_option || "Store pickup";
+    const prev = shippingByOption.get(optionName) || { orders: 0, shippingTotal: 0 };
+    prev.orders += 1;
+    prev.shippingTotal += Number(order.shipping || 0);
+    shippingByOption.set(optionName, prev);
+  });
   const rawBalances = materials.map((material) => ({
     ...material,
     available: Number(material.quantity_available ?? 0),
@@ -285,6 +286,20 @@ export default function Reports() {
             </section>
 
             <section className="panel">
+              <h2>Shipping &amp; Courier Breakdown</h2>
+              {shippingByOption.size ? (
+                <Table
+                  headers={["SHIPPING OPTION", "ORDERS", "SHIPPING FEES"]}
+                  rows={[...shippingByOption.entries()]
+                    .sort((a, b) => b[1].orders - a[1].orders)
+                    .map(([name, info]) => [name, info.orders, peso(info.shippingTotal)])}
+                />
+              ) : (
+                <div className="empty-state">No shipping records in this period.</div>
+              )}
+            </section>
+
+            <section className="panel">
               <h2>Product Availability</h2>
               <Table
                 headers={["PRODUCT", "STOCK", "MINIMUM", "AVAILABILITY"]}
@@ -295,20 +310,6 @@ export default function Reports() {
                   Number(product.stock_quantity || 0) > 0 ? "Available" : "Out of Stock",
                 ])}
               />
-            </section>
-
-            <section className="panel">
-              <h2>Shipping by Courier</h2>
-              {courierSales.size ? (
-                <Table
-                  headers={["COURIER / OPTION", "ORDERS", "TOTAL SHIPPING"]}
-                  rows={[...courierSales.entries()]
-                    .sort((a, b) => b[1].orders - a[1].orders)
-                    .map(([name, stats]) => [name, stats.orders, peso(stats.shippingTotal)])}
-                />
-              ) : (
-                <div className="empty-state">No shipping records in this period.</div>
-              )}
             </section>
 
             <section className="panel">

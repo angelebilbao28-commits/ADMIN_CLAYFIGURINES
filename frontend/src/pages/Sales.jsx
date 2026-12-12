@@ -4,6 +4,17 @@ import adminApi from "../services/api";
 
 const TAX_RATE = 0.12;
 const orderStatuses = ["Pending", "Confirmed", "Processing", "Ready for Delivery", "Completed", "Cancelled"];
+const SHIPPING_OPTIONS = ["Store pickup", "SPX Express", "J&T Express", "LBC Express"];
+const LOGISTICS_STATUSES = [
+  "Order Placed",
+  "Preparing Parcel",
+  "Ready for Pickup",
+  "Picked Up by Courier",
+  "In Transit",
+  "Out for Delivery",
+  "Delivered",
+  "Cancelled",
+];
 
 function rowString(row, keys, fallback = "") {
   for (const key of keys) {
@@ -58,13 +69,13 @@ function normalizeSalesRecords(orderRows, itemRows) {
         totalAmount: storedTotal || items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
         paymentMethod: rowString(row, ["payment_method", "payment_type", "payment"], "Not provided"),
         paymentStatus: displayStatus(rowString(row, ["payment_status"], "Unverified")),
-        subtotal: rowNumber(row, ["subtotal"]),
-        shipping: rowNumber(row, ["shipping"]),
-        discount: rowNumber(row, ["discount"]),
         shippingOption: rowString(row, ["shipping_option"], "Store pickup"),
         trackingNumber: rowString(row, ["tracking_number"], ""),
         logisticsStatus: rowString(row, ["logistics_status"], "Order Placed"),
         courierNotes: rowString(row, ["courier_notes"], ""),
+        subtotal: rowNumber(row, ["subtotal"]),
+        shipping: rowNumber(row, ["shipping"]),
+        discount: rowNumber(row, ["discount"]),
         status: displayStatus(rowString(row, ["order_status", "status"], "Pending")),
         statusHistory: Array.isArray(row.status_history) ? row.status_history : [],
         items,
@@ -89,6 +100,13 @@ export default function Sales() {
   const [proofState, setProofState] = useState({ loading: false, data: null, error: "" });
   const [reviewNotes, setReviewNotes] = useState("");
   const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const [logisticsForm, setLogisticsForm] = useState({
+    shippingOption: "Store pickup",
+    trackingNumber: "",
+    logisticsStatus: "Order Placed",
+    courierNotes: "",
+  });
+  const [savingLogistics, setSavingLogistics] = useState(false);
 
   const loadOrders = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -129,6 +147,12 @@ export default function Sales() {
       setReviewNotes("");
       return;
     }
+    setLogisticsForm({
+      shippingOption: selected.shippingOption || "Store pickup",
+      trackingNumber: selected.trackingNumber || "",
+      logisticsStatus: selected.logisticsStatus || "Order Placed",
+      courierNotes: selected.courierNotes || "",
+    });
     let active = true;
     setProofState({ loading: true, data: null, error: "" });
     adminApi
@@ -176,6 +200,42 @@ export default function Sales() {
     }
   };
 
+  const saveLogistics = async (event) => {
+    event.preventDefault();
+    if (!selected) return;
+    setSavingLogistics(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await adminApi.updateOrderLogistics(selected.id, {
+        shipping_option: logisticsForm.shippingOption,
+        tracking_number: logisticsForm.trackingNumber.trim(),
+        logistics_status: logisticsForm.logisticsStatus,
+        courier_notes: logisticsForm.courierNotes.trim(),
+      });
+      const updated = res?.order || {};
+      setSelected((current) =>
+        current?.id === selected.id
+          ? {
+              ...current,
+              shippingOption: updated.shipping_option || logisticsForm.shippingOption,
+              trackingNumber: updated.tracking_number || "",
+              logisticsStatus: updated.logistics_status || logisticsForm.logisticsStatus,
+              courierNotes: updated.courier_notes || "",
+              shipping: Number(updated.shipping ?? current.shipping),
+              totalAmount: Number(updated.total_amount ?? current.totalAmount),
+            }
+          : current
+      );
+      await loadOrders({ silent: true });
+      setNotice(`Logistics updated for Order #${selected.orderNumber}.`);
+    } catch (err) {
+      setError(`Logistics update failed: ${err?.message || "Unknown error"}`);
+    } finally {
+      setSavingLogistics(false);
+    }
+  };
+
   const updateStatus = async (order, nextStatus) => {
     setUpdatingId(order.id);
     setError("");
@@ -208,7 +268,7 @@ export default function Sales() {
     (order) =>
       (statusFilter === "All" || order.status === statusFilter) &&
       (!normalizedQuery ||
-        `${order.orderNumber} ${order.customerName} ${order.customerEmail} ${order.customerPhone} ${order.paymentMethod} ${order.paymentStatus} ${order.status} ${order.totalAmount} ${order.deliveryAddress} ${order.items
+        `${order.orderNumber} ${order.customerName} ${order.customerEmail} ${order.customerPhone} ${order.paymentMethod} ${order.paymentStatus} ${order.shippingOption} ${order.trackingNumber} ${order.logisticsStatus} ${order.status} ${order.totalAmount} ${order.deliveryAddress} ${order.items
           .map((item) => item.productName)
           .join(" ")}`
           .toLowerCase()
@@ -238,6 +298,13 @@ export default function Sales() {
     displayDate(order.orderDate),
     money(order.totalAmount),
     `${order.paymentMethod} · ${order.paymentStatus}`,
+    <div>
+      <b>{order.shippingOption}</b>
+      <small style={{ display: "block", color: "var(--muted)" }}>
+        {order.logisticsStatus}
+        {order.trackingNumber ? ` · #${order.trackingNumber}` : ""}
+      </small>
+    </div>,
     <select
       className="status-select"
       value={order.status}
@@ -315,7 +382,7 @@ export default function Sales() {
             <div className="empty-state">No orders match the selected search and status filters.</div>
           ) : (
             <Table
-              headers={["ORDER NUMBER", "CUSTOMER", "PRODUCTS", "ORDER DATE", "TOTAL", "PAYMENT", "STATUS", "ACTION"]}
+              headers={["ORDER NUMBER", "CUSTOMER", "PRODUCTS", "ORDER DATE", "TOTAL", "PAYMENT", "LOGISTICS", "STATUS", "ACTION"]}
               rows={rows}
             />
           )}
@@ -358,19 +425,6 @@ export default function Sales() {
                 <small>Delivery Address</small>
                 <b>{selected.deliveryAddress}</b>
               </div>
-              <div>
-                <small>Courier / Shipping Option</small>
-                <b>
-                  {selected.shippingOption} ({selected.shipping > 0 ? money(selected.shipping) : "Free"})
-                </b>
-              </div>
-              <div>
-                <small>Logistics Status</small>
-                <b>
-                  {selected.logisticsStatus}
-                  {selected.trackingNumber ? ` · #${selected.trackingNumber}` : ""}
-                </b>
-              </div>
             </div>
             <div className="order-status-control">
               <label>
@@ -386,6 +440,95 @@ export default function Sales() {
                 </select>
               </label>
             </div>
+
+            <form className="payment-verify-panel" onSubmit={saveLogistics}>
+              <div className="payment-verify-head">
+                <div>
+                  <h3>Logistics &amp; Courier Monitoring</h3>
+                  <small>Manage courier option, tracking number, and delivery status synced with the Storefront.</small>
+                </div>
+                <Status tone={logisticsForm.logisticsStatus === "Delivered" ? "green" : logisticsForm.logisticsStatus === "Cancelled" ? "gray" : "pink"}>
+                  {logisticsForm.logisticsStatus}
+                </Status>
+              </div>
+              <div className="form-grid">
+                <label>
+                  Shipping Option / Courier
+                  <select
+                    value={logisticsForm.shippingOption}
+                    onChange={(e) =>
+                      setLogisticsForm((f) => ({ ...f, shippingOption: e.target.value }))
+                    }
+                  >
+                    {SHIPPING_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Logistics Status
+                  <select
+                    value={logisticsForm.logisticsStatus}
+                    onChange={(e) =>
+                      setLogisticsForm((f) => ({ ...f, logisticsStatus: e.target.value }))
+                    }
+                  >
+                    {LOGISTICS_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="form-grid">
+                <label>
+                  Tracking Number
+                  <input
+                    value={logisticsForm.trackingNumber}
+                    onChange={(e) =>
+                      setLogisticsForm((f) => ({ ...f, trackingNumber: e.target.value }))
+                    }
+                    placeholder="e.g. SPXPH123456789"
+                  />
+                </label>
+                <label>
+                  Courier / Rider Notes
+                  <input
+                    value={logisticsForm.courierNotes}
+                    onChange={(e) =>
+                      setLogisticsForm((f) => ({ ...f, courierNotes: e.target.value }))
+                    }
+                    placeholder="e.g. Picked up from Cebu hub"
+                  />
+                </label>
+              </div>
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => {
+                    const prefix =
+                      logisticsForm.shippingOption === "SPX Express"
+                        ? "SPX"
+                        : logisticsForm.shippingOption === "J&T Express"
+                          ? "JNT"
+                          : logisticsForm.shippingOption === "LBC Express"
+                            ? "LBC"
+                            : "PKP";
+                    const code = `${prefix}${Date.now().toString().slice(-8)}`;
+                    setLogisticsForm((f) => ({ ...f, trackingNumber: code }));
+                  }}
+                >
+                  Generate Tracking #
+                </button>
+                <button type="submit" className="button" disabled={savingLogistics}>
+                  {savingLogistics ? "Saving Logistics…" : "Save Logistics"}
+                </button>
+              </div>
+            </form>
 
             {selected.statusHistory?.length > 0 && (
               <div style={{ marginBottom: "16px" }}>
