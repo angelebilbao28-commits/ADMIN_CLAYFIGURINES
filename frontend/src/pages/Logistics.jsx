@@ -14,9 +14,32 @@ const LOGISTICS_STATUSES = [
   "Preparing Parcel",
   "Ready for Pickup",
   "In Transit",
+  "Out for Delivery",
   "Delivered",
   "Cancelled",
 ];
+
+const ACTIVE_FLOW = [
+  "Order Placed",
+  "Preparing Parcel",
+  "Ready for Pickup",
+  "In Transit",
+  "Out for Delivery",
+  "Delivered",
+];
+
+function generateTrackingCode(option, orderNumber) {
+  const prefix =
+    option === "SPX Express"
+      ? "SPX"
+      : option === "J&T Express"
+        ? "JT"
+        : option === "LBC Express"
+          ? "LBC"
+          : "PKP";
+  const suffix = String(orderNumber || "").replace(/[^A-Z0-9]/gi, "").slice(-8).toUpperCase();
+  return `${prefix}${suffix || Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+}
 
 function statusTone(status) {
   const s = String(status || "").toLowerCase();
@@ -110,21 +133,52 @@ function LogisticsModal({ order, onClose, onSaved }) {
 
         <label>
           Tracking Number
-          <input
-            value={trackingNumber}
-            onChange={(e) => setTrackingNumber(e.target.value)}
-            placeholder="e.g. SPXPH123456789 or LBC987654"
-          />
+          <div style={{ display: "flex", gap: "8px" }}>
+            <input
+              style={{ flex: 1 }}
+              value={trackingNumber}
+              onChange={(e) => setTrackingNumber(e.target.value)}
+              placeholder="e.g. SPXPH123456789 or LBC987654"
+            />
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => setTrackingNumber(generateTrackingCode(shippingOption, order.order_number))}
+            >
+              Generate
+            </button>
+          </div>
         </label>
 
         <label>
-          Courier Notes
+          Courier Notes / Tracking Update
           <textarea
             value={courierNotes}
             onChange={(e) => setCourierNotes(e.target.value)}
-            placeholder="Optional rider / pickup / hub notes visible to customer..."
+            placeholder="e.g. Parcel picked up by rider, arrived at sorting hub, or delivered to recipient..."
           />
         </label>
+
+        {Array.isArray(order.logistics_history) && order.logistics_history.length > 0 && (
+          <div style={{ maxHeight: "160px", overflowY: "auto", borderTop: "1px solid var(--border)", paddingTop: "10px" }}>
+            <small style={{ color: "var(--muted)", fontWeight: 700, display: "block", marginBottom: "6px" }}>
+              TRACKING TIMELINE
+            </small>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "12px" }}>
+              {order.logistics_history.map((ev) => (
+                <div key={ev.eventId} style={{ display: "flex", justifyContent: "space-between", gap: "10px" }}>
+                  <span>
+                    <b>{ev.logisticsStatus}</b>
+                    {ev.notes ? ` — ${ev.notes}` : ""}
+                  </span>
+                  <small style={{ color: "var(--muted)", whiteSpace: "nowrap" }}>
+                    {new Date(ev.createdAt).toLocaleString("en-PH")}
+                  </small>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {error && <p className="form-error">{error}</p>}
 
@@ -132,6 +186,20 @@ function LogisticsModal({ order, onClose, onSaved }) {
           <button type="button" className="button secondary" onClick={onClose}>
             Cancel
           </button>
+          {(() => {
+            const idx = ACTIVE_FLOW.indexOf(logisticsStatus);
+            const nextStep = idx >= 0 && idx < ACTIVE_FLOW.length - 1 ? ACTIVE_FLOW[idx + 1] : null;
+            return nextStep ? (
+              <button
+                type="button"
+                className="button secondary"
+                disabled={saving}
+                onClick={() => setLogisticsStatus(nextStep)}
+              >
+                Next: {nextStep}
+              </button>
+            ) : null;
+          })()}
           <button type="submit" className="button" disabled={saving}>
             {saving ? "Saving…" : "Save Logistics"}
           </button>

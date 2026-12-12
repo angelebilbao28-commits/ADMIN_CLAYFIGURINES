@@ -204,6 +204,11 @@ export function mapOrderRow(row) {
     trackingNumber: String(row.tracking_number || ""),
     logisticsStatus: String(row.logistics_status || "Order Placed"),
     courierNotes: String(row.courier_notes || ""),
+    logisticsHistory: Array.isArray(row.logistics_history)
+      ? row.logistics_history
+      : Array.isArray(row.logisticsHistory)
+        ? row.logisticsHistory
+        : [],
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at || row.created_at),
     statusHistory: Array.isArray(row.status_history)

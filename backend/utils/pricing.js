@@ -30,6 +30,7 @@ export const LOGISTICS_STATUSES = [
   "Preparing Parcel",
   "Ready for Pickup",
   "In Transit",
+  "Out for Delivery",
   "Delivered",
   "Cancelled",
 ];

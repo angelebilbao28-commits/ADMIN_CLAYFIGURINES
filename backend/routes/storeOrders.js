@@ -2,6 +2,11 @@ import { Router } from "express";
 import { supabaseAdmin } from "../config/supabase.js";
 import { loadStaffById, requireAuth } from "../middleware/auth.js";
 import {
+  attachLogisticsHistoryToOrders,
+  getLogisticsHistory,
+  recordLogisticsEvent,
+} from "../services/logisticsHistory.js";
+import {
   attachStatusHistoryToOrders,
   getOrderStatusHistory,
   recordOrderStatusHistory,
@@ -327,9 +332,29 @@ router.post("/", async (req, res, next) => {
       notes: "Order placed by customer",
       createdAt: orderRow.created_at,
     });
-    const statusHistory = await getOrderStatusHistory(orderRow.order_id, orderRow);
+    await recordLogisticsEvent({
+      orderId: orderRow.order_id,
+      logisticsStatus: "Order Placed",
+      shippingOption: orderRow.shipping_option || "Store pickup",
+      trackingNumber: orderRow.tracking_number || "",
+      notes:
+        (orderRow.shipping_option || "Store pickup") === "Store pickup"
+          ? "Order placed for Store pickup."
+          : `Order placed for ${orderRow.shipping_option}.`,
+      updatedBy: req.user.id,
+      createdAt: orderRow.created_at,
+    });
+    const [statusHistory, logisticsHistory] = await Promise.all([
+      getOrderStatusHistory(orderRow.order_id, orderRow),
+      getLogisticsHistory(orderRow.order_id, orderRow),
+    ]);
 
-    const mapped = mapOrderRow({ ...orderRow, order_items: itemRows || [], statusHistory });
+    const mapped = mapOrderRow({
+      ...orderRow,
+      order_items: itemRows || [],
+      statusHistory,
+      logisticsHistory,
+    });
 
     // Create initial payment record (always unverified until Manager verifies)
     const paymentRecord = await savePaymentRecord({
@@ -366,7 +391,8 @@ router.get("/", async (req, res, next) => {
     }
 
     const withHistory = await attachStatusHistoryToOrders(data || []);
-    return res.json({ orders: withHistory.map(mapOrderRow) });
+    const withLogistics = await attachLogisticsHistoryToOrders(withHistory);
+    return res.json({ orders: withLogistics.map(mapOrderRow) });
   } catch (err) {
     return next(err);
   }
@@ -661,8 +687,11 @@ router.get("/:orderNumber", async (req, res, next) => {
       return res.status(404).json({ error: "Order not found." });
     }
 
-    const statusHistory = await getOrderStatusHistory(data.order_id, data);
-    return res.json({ order: mapOrderRow({ ...data, statusHistory }) });
+    const [statusHistory, logisticsHistory] = await Promise.all([
+      getOrderStatusHistory(data.order_id, data),
+      getLogisticsHistory(data.order_id, data),
+    ]);
+    return res.json({ order: mapOrderRow({ ...data, statusHistory, logisticsHistory }) });
   } catch (err) {
     return next(err);
   }
