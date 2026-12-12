@@ -207,10 +207,16 @@ export const adminApi = {
     }),
   logout: () => apiRequest("/api/admin/auth/logout", { method: "POST" }),
   getMe: () => apiRequest("/api/admin/auth/me"),
-  forgotPassword: (email) =>
+  forgotPassword: (email, redirectTo) =>
     apiRequest("/api/admin/auth/forgot-password", {
       method: "POST",
-      body: { email },
+      body: { email, redirectTo },
+      skipAuth: true,
+    }),
+  verifyRecovery: (payload) =>
+    apiRequest("/api/admin/auth/verify-recovery", {
+      method: "POST",
+      body: payload,
       skipAuth: true,
     }),
   resetPassword: (password, tokenOverride) =>

@@ -29,21 +29,84 @@ export default function App() {
   const [superAdmin, setSuperAdmin] = useState(null);
   const [organization, setOrganization] = useState(null);
   const [recoveryToken, setRecoveryToken] = useState("");
+  const [recoveryError, setRecoveryError] = useState("");
 
   useEffect(() => {
     let active = true;
     const hash = window.location.hash || "";
     const hashParams = new URLSearchParams(hash.replace(/^#/, ""));
+    const searchParams = new URLSearchParams(window.location.search || "");
+
     const hashAccessToken = hashParams.get("access_token") || "";
+    const recoveryType = hashParams.get("type") || searchParams.get("type") || "";
+    const authCode = searchParams.get("code") || "";
+    const tokenHash = searchParams.get("token_hash") || "";
+    const urlError =
+      hashParams.get("error_description") ||
+      searchParams.get("error_description") ||
+      hashParams.get("error") ||
+      searchParams.get("error") ||
+      "";
+
     const isRecovery =
       window.location.pathname.endsWith("/reset-password") ||
-      hash.includes("type=recovery");
+      recoveryType === "recovery" ||
+      Boolean(tokenHash && recoveryType === "recovery") ||
+      (Boolean(urlError) && window.location.pathname.endsWith("/reset-password"));
 
     if (isRecovery) {
+      if (urlError) {
+        setRecoveryError(urlError.replace(/\+/g, " "));
+        window.history.replaceState({}, "", "/reset-password");
+        setView("reset-password");
+        setAuthChecking(false);
+        return () => {
+          active = false;
+        };
+      }
+
       if (hashAccessToken) {
         setRecoveryToken(hashAccessToken);
+        setRecoveryError("");
         window.history.replaceState({}, "", "/reset-password");
+        setView("reset-password");
+        setAuthChecking(false);
+        return () => {
+          active = false;
+        };
       }
+
+      if (tokenHash || authCode) {
+        adminApi
+          .verifyRecovery({
+            ...(tokenHash ? { tokenHash, type: recoveryType || "recovery" } : {}),
+            ...(authCode ? { code: authCode } : {}),
+          })
+          .then((data) => {
+            if (!active) return;
+            if (data?.accessToken) {
+              setRecoveryToken(data.accessToken);
+              setRecoveryError("");
+            } else {
+              setRecoveryError("This password reset link is invalid or has expired.");
+            }
+          })
+          .catch((err) => {
+            if (!active) return;
+            setRecoveryError(err?.message || "This password reset link is invalid or has expired.");
+          })
+          .finally(() => {
+            if (!active) return;
+            window.history.replaceState({}, "", "/reset-password");
+            setView("reset-password");
+            setAuthChecking(false);
+          });
+        return () => {
+          active = false;
+        };
+      }
+
+      setRecoveryError("This password reset link is missing or has expired. Please request a new one.");
       setView("reset-password");
       setAuthChecking(false);
       return () => {
@@ -223,8 +286,11 @@ export default function App() {
     return (
       <ResetPassword
         recoveryToken={recoveryToken}
+        recoveryError={recoveryError}
         onComplete={() => {
           setRecoveryToken("");
+          setRecoveryError("");
+          window.history.replaceState({}, "", "/");
           setView("login");
         }}
       />
