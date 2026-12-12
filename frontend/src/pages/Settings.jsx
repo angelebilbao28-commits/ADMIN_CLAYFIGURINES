@@ -217,20 +217,20 @@ export default function Settings({ onLogout, onManagerUpdated, onOrganizationUpd
                 required
               />
             </label>
+            <label>
+              Session Timeout
+              <select
+                name="session_timeout_minutes"
+                defaultValue={String(organization?.session_timeout_minutes ?? 30)}
+              >
+                {SESSION_TIMEOUT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={String(opt.value)}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-          <label>
-            Session Timeout
-            <select
-              name="session_timeout_minutes"
-              defaultValue={String(organization?.session_timeout_minutes ?? 30)}
-            >
-              {SESSION_TIMEOUT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={String(opt.value)}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
           <label>
             Organization Logo
             <input
