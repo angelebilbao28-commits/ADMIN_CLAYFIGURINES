@@ -2088,6 +2088,15 @@ export async function updateOrganizationSettings(req, res, next) {
       throw httpError(400, "Enter a valid organization email address.");
     }
 
+    const ALLOWED_SESSION_TIMEOUTS = new Set([0, 5, 10, 15, 30, 60, 120]);
+    const sessionTimeoutMinutes =
+      body.session_timeout_minutes !== undefined
+        ? Number(body.session_timeout_minutes)
+        : Number(existingExt.session_timeout_minutes ?? 30);
+    if (!Number.isInteger(sessionTimeoutMinutes) || !ALLOWED_SESSION_TIMEOUTS.has(sessionTimeoutMinutes)) {
+      throw httpError(400, "Select a valid session timeout duration.");
+    }
+
     const nextExt = {
       logo_url:
         body.logo_url !== undefined
@@ -2115,6 +2124,7 @@ export async function updateOrganizationSettings(req, res, next) {
         body.gcash_qr_url !== undefined
           ? cleanString(body.gcash_qr_url || "", 1000) || null
           : existingExt.gcash_qr_url ?? null,
+      session_timeout_minutes: sessionTimeoutMinutes,
     };
 
     const now = new Date().toISOString();

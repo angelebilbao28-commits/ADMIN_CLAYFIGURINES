@@ -4,6 +4,15 @@ import adminApi from "../services/api";
 import { SUPPORTED_CURRENCIES } from "../utils/currency";
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const SESSION_TIMEOUT_OPTIONS = [
+  { value: 5, label: "5 minutes" },
+  { value: 10, label: "10 minutes" },
+  { value: 15, label: "15 minutes" },
+  { value: 30, label: "30 minutes (Default)" },
+  { value: 60, label: "1 hour" },
+  { value: 120, label: "2 hours" },
+  { value: 0, label: "Never" },
+];
 
 export default function Settings({ onLogout, onManagerUpdated, onOrganizationUpdated }) {
   const cached = adminApi.getCached("/api/admin/settings");
@@ -90,6 +99,7 @@ export default function Settings({ onLogout, onManagerUpdated, onOrganizationUpd
         location: String(form.get("location") || "").trim(),
         currency_code: String(form.get("currency_code") || "PHP"),
         vat_rate: Number((vatPercent / 100).toFixed(4)),
+        session_timeout_minutes: Number(form.get("session_timeout_minutes") ?? 30),
         logo_url: nextLogoUrl,
       });
 
@@ -208,6 +218,19 @@ export default function Settings({ onLogout, onManagerUpdated, onOrganizationUpd
               />
             </label>
           </div>
+          <label>
+            Session Timeout
+            <select
+              name="session_timeout_minutes"
+              defaultValue={String(organization?.session_timeout_minutes ?? 30)}
+            >
+              {SESSION_TIMEOUT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={String(opt.value)}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             Organization Logo
             <input

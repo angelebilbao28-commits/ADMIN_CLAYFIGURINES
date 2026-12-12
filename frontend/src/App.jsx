@@ -217,6 +217,36 @@ export default function App() {
     setView("login");
   }, []);
 
+  const sessionTimeoutMinutes = Number(organization?.session_timeout_minutes ?? 30);
+
+  useEffect(() => {
+    if (!manager || !Number.isFinite(sessionTimeoutMinutes) || sessionTimeoutMinutes <= 0) {
+      return undefined;
+    }
+    const timeoutMs = sessionTimeoutMinutes * 60 * 1000;
+    let timerId = null;
+
+    const resetTimer = () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      timerId = window.setTimeout(() => {
+        logout();
+      }, timeoutMs);
+    };
+
+    const events = ["mousemove", "mousedown", "keydown", "scroll", "touchstart"];
+    for (const evt of events) {
+      window.addEventListener(evt, resetTimer, { passive: true });
+    }
+    resetTimer();
+
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      for (const evt of events) {
+        window.removeEventListener(evt, resetTimer);
+      }
+    };
+  }, [manager, sessionTimeoutMinutes, logout]);
+
   const logoutSuperAdmin = useCallback(() => {
     void superAdminApi.logout().catch(() => {});
     clearSuperStoredSession();

@@ -49,6 +49,9 @@ export async function getMergedOrganizationSettings() {
     gcash_account_name: base.gcash_account_name ?? mergedExt.gcash_account_name ?? "",
     gcash_number: base.gcash_number ?? mergedExt.gcash_number ?? "",
     gcash_qr_url: base.gcash_qr_url ?? mergedExt.gcash_qr_url ?? null,
+    session_timeout_minutes: Number(
+      base.session_timeout_minutes ?? mergedExt.session_timeout_minutes ?? 30
+    ),
   };
 }
 
