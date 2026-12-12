@@ -3,17 +3,6 @@ import { Header, Kpi, Status, Table, displayDate, displayStatus, money } from ".
 import adminApi from "../services/api";
 
 const TAX_RATE = 0.12;
-const SHIPPING_OPTIONS = ["Store pickup", "SPX Express", "J&T Express", "LBC Express"];
-const LOGISTICS_STATUSES = [
-  "Order Placed",
-  "Preparing Parcel",
-  "Ready for Pickup",
-  "Picked Up by Courier",
-  "In Transit",
-  "Out for Delivery",
-  "Delivered",
-  "Cancelled",
-];
 
 function rowString(row, keys, fallback = "") {
   for (const key of keys) {
@@ -93,17 +82,9 @@ export default function Sales() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
-  const [notice, setNotice] = useState("");
   const [proofState, setProofState] = useState({ loading: false, data: null, error: "" });
   const [reviewNotes, setReviewNotes] = useState("");
   const [verifyingPayment, setVerifyingPayment] = useState(false);
-  const [logisticsForm, setLogisticsForm] = useState({
-    shippingOption: "Store pickup",
-    trackingNumber: "",
-    logisticsStatus: "Order Placed",
-    courierNotes: "",
-  });
-  const [savingLogistics, setSavingLogistics] = useState(false);
 
   const loadOrders = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -144,12 +125,6 @@ export default function Sales() {
       setReviewNotes("");
       return;
     }
-    setLogisticsForm({
-      shippingOption: selected.shippingOption || "Store pickup",
-      trackingNumber: selected.trackingNumber || "",
-      logisticsStatus: selected.logisticsStatus || "Order Placed",
-      courierNotes: selected.courierNotes || "",
-    });
     let active = true;
     setProofState({ loading: true, data: null, error: "" });
     adminApi
@@ -197,42 +172,6 @@ export default function Sales() {
     }
   };
 
-  const saveLogistics = async (event) => {
-    event.preventDefault();
-    if (!selected) return;
-    setSavingLogistics(true);
-    setError("");
-    setNotice("");
-    try {
-      const res = await adminApi.updateOrderLogistics(selected.id, {
-        shipping_option: logisticsForm.shippingOption,
-        tracking_number: logisticsForm.trackingNumber.trim(),
-        logistics_status: logisticsForm.logisticsStatus,
-        courier_notes: logisticsForm.courierNotes.trim(),
-      });
-      const updated = res?.order || {};
-      setSelected((current) =>
-        current?.id === selected.id
-          ? {
-              ...current,
-              shippingOption: updated.shipping_option || logisticsForm.shippingOption,
-              trackingNumber: updated.tracking_number || "",
-              logisticsStatus: updated.logistics_status || logisticsForm.logisticsStatus,
-              courierNotes: updated.courier_notes || "",
-              shipping: Number(updated.shipping ?? current.shipping),
-              totalAmount: Number(updated.total_amount ?? current.totalAmount),
-            }
-          : current
-      );
-      await loadOrders({ silent: true });
-      setNotice(`Logistics updated for Order #${selected.orderNumber}.`);
-    } catch (err) {
-      setError(`Logistics update failed: ${err?.message || "Unknown error"}`);
-    } finally {
-      setSavingLogistics(false);
-    }
-  };
-
   const normalizedQuery = query.trim().toLowerCase();
   const shown = orders.filter(
     (order) =>
@@ -269,10 +208,11 @@ export default function Sales() {
     `${order.paymentMethod} · ${order.paymentStatus}`,
     <div>
       <b>{order.shippingOption}</b>
-      <small style={{ display: "block", color: "var(--muted)" }}>
-        {order.logisticsStatus}
-        {order.trackingNumber ? ` · #${order.trackingNumber}` : ""}
-      </small>
+      {order.trackingNumber && (
+        <small style={{ display: "block", color: "var(--muted)" }}>
+          #{order.trackingNumber}
+        </small>
+      )}
     </div>,
     <button className="text-action" onClick={() => setSelected(order)}>
       View Order
@@ -283,7 +223,7 @@ export default function Sales() {
     <>
       <Header
         title="Sales Management"
-        subtitle="Process customer orders, verify GCash and COD payments, and update fulfillment statuses."
+        subtitle="Process customer orders and verify GCash and COD payments."
         action={
           <div className="header-actions">
             <button className="button secondary" onClick={() => void loadOrders()}>
@@ -306,7 +246,6 @@ export default function Sales() {
           <button onClick={() => void loadOrders()}>Try Again</button>
         </div>
       )}
-      {notice && <div className="form-success module-message">{notice}</div>}
 
       {loading ? (
         <div className="data-state">
@@ -379,119 +318,6 @@ export default function Sales() {
                 <b>{selected.deliveryAddress}</b>
               </div>
             </div>
-
-            <form className="payment-verify-panel" onSubmit={saveLogistics}>
-              <div className="payment-verify-head">
-                <div>
-                  <h3>Logistics &amp; Courier Monitoring</h3>
-                  <small>Manage courier option, tracking number, and delivery status synced with the Storefront.</small>
-                </div>
-                <Status tone={logisticsForm.logisticsStatus === "Delivered" ? "green" : logisticsForm.logisticsStatus === "Cancelled" ? "gray" : "pink"}>
-                  {logisticsForm.logisticsStatus}
-                </Status>
-              </div>
-              <div className="form-grid">
-                <label>
-                  Shipping Option / Courier
-                  <select
-                    value={logisticsForm.shippingOption}
-                    onChange={(e) =>
-                      setLogisticsForm((f) => ({ ...f, shippingOption: e.target.value }))
-                    }
-                  >
-                    {SHIPPING_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Logistics Status
-                  <select
-                    value={logisticsForm.logisticsStatus}
-                    onChange={(e) =>
-                      setLogisticsForm((f) => ({ ...f, logisticsStatus: e.target.value }))
-                    }
-                  >
-                    {LOGISTICS_STATUSES.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <div className="form-grid">
-                <label>
-                  Tracking Number
-                  <input
-                    value={logisticsForm.trackingNumber}
-                    onChange={(e) =>
-                      setLogisticsForm((f) => ({ ...f, trackingNumber: e.target.value }))
-                    }
-                    placeholder="e.g. SPXPH123456789"
-                  />
-                </label>
-                <label>
-                  Courier / Rider Notes
-                  <input
-                    value={logisticsForm.courierNotes}
-                    onChange={(e) =>
-                      setLogisticsForm((f) => ({ ...f, courierNotes: e.target.value }))
-                    }
-                    placeholder="e.g. Picked up from Cebu hub"
-                  />
-                </label>
-              </div>
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => {
-                    const prefix =
-                      logisticsForm.shippingOption === "SPX Express"
-                        ? "SPX"
-                        : logisticsForm.shippingOption === "J&T Express"
-                          ? "JNT"
-                          : logisticsForm.shippingOption === "LBC Express"
-                            ? "LBC"
-                            : "PKP";
-                    const code = `${prefix}${Date.now().toString().slice(-8)}`;
-                    setLogisticsForm((f) => ({ ...f, trackingNumber: code }));
-                  }}
-                >
-                  Generate Tracking #
-                </button>
-                <button type="submit" className="button" disabled={savingLogistics}>
-                  {savingLogistics ? "Saving Logistics…" : "Save Logistics"}
-                </button>
-              </div>
-            </form>
-
-            {selected.statusHistory?.length > 0 && (
-              <div style={{ marginBottom: "16px" }}>
-                <h3>Order Status History</h3>
-                <div className="order-items">
-                  {selected.statusHistory.map((entry) => (
-                    <article key={entry.historyId}>
-                      <div>
-                        <b>
-                          {entry.previousStatus
-                            ? `${displayStatus(entry.previousStatus)} → ${displayStatus(entry.newStatus)}`
-                            : displayStatus(entry.newStatus)}
-                        </b>
-                        <span>
-                          {new Date(entry.createdAt).toLocaleString("en-PH")}
-                          {entry.updatedByRole ? ` · ${entry.updatedByRole}` : ""}
-                          {entry.notes ? ` · ${entry.notes}` : ""}
-                        </span>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </div>
-            )}
 
             {selected.paymentMethod === "Cash on Delivery" ? (
               <div className="payment-verify-panel">

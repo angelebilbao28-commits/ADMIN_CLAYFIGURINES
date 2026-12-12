@@ -429,6 +429,7 @@ router.post("/:orderNumber/cancel", async (req, res, next) => {
       .from("orders")
       .update({
         status: "Cancelled",
+        logistics_status: "Cancelled",
         updated_at: now,
       })
       .eq("order_id", orderRow.order_id)
