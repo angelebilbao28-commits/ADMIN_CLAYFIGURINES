@@ -249,13 +249,6 @@ export default function Dashboard({ onNavigate, onLowStock }) {
 
   useEffect(() => {
     void loadDashboard({ silent: Boolean(adminApi.getCached("/api/admin/dashboard")) });
-    const onFocus = () => void loadDashboard({ silent: true });
-    const timer = window.setInterval(() => void loadDashboard({ silent: true }), 15000);
-    window.addEventListener("focus", onFocus);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      window.clearInterval(timer);
-    };
   }, [loadDashboard]);
 
   const productMap = useMemo(

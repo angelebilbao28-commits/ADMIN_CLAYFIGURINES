@@ -120,20 +120,6 @@ export default function Sales() {
   }, [loadOrders]);
 
   useEffect(() => {
-    const onFocus = () => {
-      if (!selected) void loadOrders({ silent: true });
-    };
-    const timer = window.setInterval(() => {
-      if (!selected) void loadOrders({ silent: true });
-    }, 15000);
-    window.addEventListener("focus", onFocus);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      window.clearInterval(timer);
-    };
-  }, [loadOrders, selected]);
-
-  useEffect(() => {
     if (!selected?.id) {
       setProofState({ loading: false, data: null, error: "" });
       setReviewNotes("");

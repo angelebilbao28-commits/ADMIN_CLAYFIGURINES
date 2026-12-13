@@ -222,6 +222,20 @@ export function fileToBase64(file) {
 export const adminApi = {
   getCached: getCachedResponse,
   clearCache: clearResponseCache,
+  patchOrderInCaches: (updatedOrder) => {
+    if (!updatedOrder?.order_id) return;
+    const targetId = String(updatedOrder.order_id);
+    for (const path of ["/api/admin/orders", "/api/admin/reports", "/api/admin/dashboard"]) {
+      const cached = getCachedResponse(path);
+      if (!cached || !Array.isArray(cached.orders)) continue;
+      const nextOrders = cached.orders.map((row) =>
+        String(row.order_id || row.id) === targetId ? { ...row, ...updatedOrder } : row
+      );
+      const nextPayload = { ...cached, orders: nextOrders };
+      responseCache.set(path, nextPayload);
+      writeStorageCacheEntry(path, nextPayload);
+    }
+  },
   prefetchAll: () =>
     Promise.allSettled([
       apiRequest("/api/admin/dashboard"),

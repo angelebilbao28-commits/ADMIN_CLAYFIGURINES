@@ -128,6 +128,7 @@ export default function Logistics() {
         );
       }
       if (updatedOrder) {
+        adminApi.patchOrderInCaches(updatedOrder);
         setOrders((current) =>
           current.map((item) =>
             item.id === order.id
@@ -140,11 +141,6 @@ export default function Logistics() {
           )
         );
       }
-      await Promise.allSettled([
-        load({ silent: true }),
-        adminApi.getReports(),
-        adminApi.getDashboard(),
-      ]);
       setNotice(`Order #${order.orderNumber} logistics updated to ${nextLogisticsStatus}.`);
     } catch (err) {
       setOrders(previousOrders);
@@ -161,18 +157,32 @@ export default function Logistics() {
     setError("");
     setNotice("");
     try {
-      await adminApi.updateOrderLogistics(editing.id, {
+      const res = await adminApi.updateOrderLogistics(editing.id, {
         shipping_option: form.shippingOption,
         tracking_number: form.trackingNumber.trim(),
         logistics_status: form.logisticsStatus,
         courier_notes: form.courierNotes.trim(),
       });
+      const updatedOrder = res?.order;
+      if (updatedOrder) {
+        adminApi.patchOrderInCaches(updatedOrder);
+        setOrders((current) =>
+          current.map((item) =>
+            item.id === editing.id
+              ? {
+                  ...item,
+                  shippingOption: updatedOrder.shipping_option || form.shippingOption,
+                  trackingNumber: updatedOrder.tracking_number ?? form.trackingNumber.trim(),
+                  logisticsStatus: updatedOrder.logistics_status || form.logisticsStatus,
+                  courierNotes: updatedOrder.courier_notes ?? form.courierNotes.trim(),
+                  shipping: Number(updatedOrder.shipping ?? item.shipping),
+                  orderStatus: updatedOrder.status || item.orderStatus,
+                }
+              : item
+          )
+        );
+      }
       setEditing(null);
-      await Promise.allSettled([
-        load({ silent: true }),
-        adminApi.getReports(),
-        adminApi.getDashboard(),
-      ]);
       setNotice(`Logistics saved for Order #${editing.orderNumber}.`);
     } catch (err) {
       setError(err?.message || "Unable to save logistics details.");

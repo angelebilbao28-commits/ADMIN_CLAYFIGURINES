@@ -143,10 +143,6 @@ export default function NotificationBell({ onNavigate }) {
 
   useEffect(() => {
     void checkNotifications();
-    const timer = window.setInterval(() => {
-      void checkNotifications();
-    }, 20000);
-    return () => window.clearInterval(timer);
   }, [checkNotifications]);
 
   const unreadCount = useMemo(
