@@ -9,6 +9,7 @@ const CLAY_STAFF_POSITIONS = [
   "Finishing and Painting Staff",
   "Quality Control Staff",
   "Packaging Staff",
+  "Logistics Staff",
   "Inventory Staff",
   "Sales and Customer Service Staff",
   "Administrative Staff",
