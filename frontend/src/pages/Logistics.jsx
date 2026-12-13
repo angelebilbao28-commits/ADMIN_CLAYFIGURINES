@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Header, Kpi, State, Status, Table, displayDate, money } from "../components/UI";
+import { Header, Kpi, State, Status, Table, displayDate, displayStatus, money } from "../components/UI";
 import adminApi from "../services/api";
 
 const SHIPPING_OPTIONS = ["SPX Express", "J&T Express", "LBC Express"];
@@ -268,6 +268,7 @@ export default function Logistics() {
             "COURIER",
             "TRACKING NUMBER",
             "SHIPPING FEE",
+            "ORDER STATUS",
             "LOGISTICS STATUS",
             "COURIER NOTES",
             "DATE",
@@ -282,6 +283,9 @@ export default function Logistics() {
             <Status tone="pink">{o.shippingOption}</Status>,
             o.trackingNumber || <span style={{ color: "var(--muted)" }}>Pending</span>,
             money(o.shipping),
+            <Status tone={o.orderStatus.toLowerCase() === "cancelled" ? "gray" : ["delivered", "completed"].includes(o.orderStatus.toLowerCase()) ? "green" : "yellow"}>
+              {displayStatus(o.orderStatus)}
+            </Status>,
             <select
               key={o.id}
               className="status-select"

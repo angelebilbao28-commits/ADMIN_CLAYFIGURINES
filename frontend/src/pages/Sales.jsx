@@ -3,6 +3,14 @@ import { Header, Kpi, Status, Table, displayDate, displayStatus, money } from ".
 import adminApi from "../services/api";
 
 const TAX_RATE = 0.12;
+const ORDER_STATUS_OPTIONS = [
+  "Pending",
+  "Confirmed",
+  "Processing",
+  "Ready for Delivery",
+  "Completed",
+  "Cancelled",
+];
 
 function rowString(row, keys, fallback = "") {
   for (const key of keys) {
@@ -78,7 +86,8 @@ function normalizeSalesRecords(orderRows, itemRows) {
         subtotal: rowNumber(row, ["subtotal"]),
         shipping: rowNumber(row, ["shipping"]),
         discount: rowNumber(row, ["discount"]),
-        status: logisticsStatus,
+        orderStatus: rawStatus,
+        status: rawStatus,
         statusHistory: Array.isArray(row.status_history) ? row.status_history : [],
         items,
         raw: row,
@@ -99,6 +108,7 @@ export default function Sales() {
   const [proofState, setProofState] = useState({ loading: false, data: null, error: "" });
   const [reviewNotes, setReviewNotes] = useState("");
   const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState("");
 
   const loadOrders = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -172,6 +182,49 @@ export default function Sales() {
     }
   };
 
+  const handleOrderStatusChange = async (order, nextStatus) => {
+    setUpdatingStatusId(order.id);
+    setError("");
+    try {
+      const res = await adminApi.updateOrderStatus(order.id, nextStatus);
+      const updatedOrder = res?.order;
+      const resolvedStatus = displayStatus(updatedOrder?.status || nextStatus);
+      const resolvedLogistics =
+        resolvedStatus === "Cancelled"
+          ? "Cancelled"
+          : updatedOrder?.logistics_status || order.logisticsStatus;
+      if (updatedOrder) {
+        adminApi.patchOrderInCache(updatedOrder);
+      }
+      setOrders((current) =>
+        current.map((item) =>
+          item.id === order.id
+            ? {
+                ...item,
+                orderStatus: resolvedStatus,
+                status: resolvedStatus,
+                logisticsStatus: resolvedLogistics,
+              }
+            : item
+        )
+      );
+      setSelected((current) =>
+        current?.id === order.id
+          ? {
+              ...current,
+              orderStatus: resolvedStatus,
+              status: resolvedStatus,
+              logisticsStatus: resolvedLogistics,
+            }
+          : current
+      );
+    } catch (err) {
+      setError(`Order status update failed: ${err?.message || "Unknown error"}`);
+    } finally {
+      setUpdatingStatusId("");
+    }
+  };
+
   const normalizedQuery = query.trim().toLowerCase();
   const shown = orders.filter(
     (order) =>
@@ -206,17 +259,28 @@ export default function Sales() {
     displayDate(order.orderDate),
     money(order.totalAmount),
     `${order.paymentMethod} · ${order.paymentStatus}`,
+    <select
+      key={`sales-status-${order.id}`}
+      className="status-select"
+      value={order.orderStatus}
+      disabled={updatingStatusId === order.id}
+      onChange={(e) => void handleOrderStatusChange(order, e.target.value)}
+    >
+      {ORDER_STATUS_OPTIONS.map((st) => (
+        <option key={st} value={st}>
+          {st}
+        </option>
+      ))}
+    </select>,
     <div>
-      <b>{order.shippingOption}</b>
-      {order.trackingNumber && (
-        <small style={{ display: "block", color: "var(--muted)" }}>
-          #{order.trackingNumber}
-        </small>
-      )}
+      <Status tone={salesStatusTone(order.logisticsStatus)}>
+        {order.logisticsStatus}
+      </Status>
+      <small style={{ display: "block", color: "var(--muted)", marginTop: "4px" }}>
+        {order.shippingOption}
+        {order.trackingNumber ? ` · #${order.trackingNumber}` : ""}
+      </small>
     </div>,
-    <Status tone={salesStatusTone(order.logisticsStatus)}>
-      {order.logisticsStatus}
-    </Status>,
     <button className="text-action" onClick={() => setSelected(order)}>
       View Order
     </button>,
@@ -277,7 +341,7 @@ export default function Sales() {
             <div className="empty-state">No orders match your search.</div>
           ) : (
             <Table
-              headers={["ORDER NUMBER", "CUSTOMER", "PRODUCTS", "ORDER DATE", "TOTAL", "PAYMENT", "LOGISTICS", "STATUS", "ACTION"]}
+              headers={["ORDER NUMBER", "CUSTOMER", "PRODUCTS", "ORDER DATE", "TOTAL", "PAYMENT", "ORDER STATUS", "LOGISTICS STATUS", "ACTION"]}
               rows={rows}
             />
           )}
@@ -317,7 +381,24 @@ export default function Sales() {
                 </b>
               </div>
               <div>
-                <small>Status</small>
+                <small>Order Status</small>
+                <div>
+                  <select
+                    className="status-select"
+                    value={selected.orderStatus}
+                    disabled={updatingStatusId === selected.id}
+                    onChange={(e) => void handleOrderStatusChange(selected, e.target.value)}
+                  >
+                    {ORDER_STATUS_OPTIONS.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <small>Logistics Status</small>
                 <div>
                   <Status tone={salesStatusTone(selected.logisticsStatus)}>
                     {selected.logisticsStatus}

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Header, Kpi, State, Status, Table, dateLabel, peso } from "../components/UI";
+import { Header, Kpi, State, Status, Table, dateLabel, displayStatus, peso } from "../components/UI";
 import adminApi from "../services/api";
+
+function getOrderStatusLabel(order) {
+  return displayStatus(order?.status || "Pending");
+}
 
 function getOrderReportStatus(order) {
   if (String(order?.status || "").trim().toLowerCase() === "cancelled") {
@@ -64,6 +68,7 @@ export default function Reports() {
 
   const valid = filtered.filter(
     (order) =>
+      getOrderStatusLabel(order).toLowerCase() !== "cancelled" &&
       getOrderReportStatus(order).toLowerCase() !== "cancelled" &&
       !["failed", "refunded"].includes(order.payment_status?.toLowerCase() ?? "")
   );
@@ -177,11 +182,12 @@ export default function Reports() {
               onClick={() =>
                 exportCsv(
                   `minilikha-sales-${from || "all"}-${to || "all"}.csv`,
-                  ["Order Number", "Customer", "Date", "Status", "Payment Status", "Subtotal", "Shipping", "Discount", "Total"],
+                  ["Order Number", "Customer", "Date", "Order Status", "Logistics Status", "Payment Status", "Subtotal", "Shipping", "Discount", "Total"],
                   filtered.map((o) => [
                     o.order_number,
                     o.customer_name,
                     o.created_at,
+                    getOrderStatusLabel(o),
                     getOrderReportStatus(o),
                     o.payment_status ?? "unverified",
                     o.subtotal,
@@ -239,15 +245,19 @@ export default function Reports() {
 
           {filtered.length ? (
             <Table
-              headers={["ORDER", "CUSTOMER", "DATE", "STATUS", "SUBTOTAL", "SHIPPING", "DISCOUNT", "TOTAL"]}
+              headers={["ORDER", "CUSTOMER", "DATE", "ORDER STATUS", "LOGISTICS STATUS", "SUBTOTAL", "SHIPPING", "DISCOUNT", "TOTAL"]}
               rows={filtered.map((order) => {
-                const orderStatus = getOrderReportStatus(order);
+                const orderStatusLabel = getOrderStatusLabel(order);
+                const logisticsStatusLabel = getOrderReportStatus(order);
                 return [
                   order.order_number,
                   order.customer_name,
                   dateLabel(order.created_at),
-                  <Status tone={reportStatusTone(orderStatus)}>
-                    {orderStatus}
+                  <Status tone={reportStatusTone(orderStatusLabel)}>
+                    {orderStatusLabel}
+                  </Status>,
+                  <Status tone={reportStatusTone(logisticsStatusLabel)}>
+                    {logisticsStatusLabel}
                   </Status>,
                   peso(order.subtotal),
                   peso(order.shipping),

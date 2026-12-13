@@ -843,10 +843,14 @@ export async function updateOrderStatus(req, res, next) {
     }
 
     const now = new Date().toISOString();
+    const statusPatch = { status: nextStatus, updated_at: now };
+    if (nextStatus === "Cancelled") {
+      statusPatch.logistics_status = "Cancelled";
+    }
     const updated = unwrap(
       await supabaseAdmin
         .from("orders")
-        .update({ status: nextStatus, updated_at: now })
+        .update(statusPatch)
         .eq("order_id", id)
         .select()
         .single(),
