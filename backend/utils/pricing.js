@@ -1,14 +1,5 @@
 export const SHIPPING_OPTIONS = [
   {
-    id: "Store pickup",
-    label: "Store pickup",
-    eta: "Ready in 1–2 business days",
-    fee: 0,
-    description: "Free",
-    trackingUrl: "",
-    prefix: "PKP",
-  },
-  {
     id: "SPX Express",
     label: "SPX Express",
     eta: "2–5 business days",
@@ -56,7 +47,7 @@ export const BULK_DISCOUNT_MIN_ITEMS = 3;
 export const BULK_DISCOUNT_RATE = 0.2;
 
 export function resolveShippingOption(rawOption) {
-  const key = String(rawOption || "Store pickup").trim().toLowerCase();
+  const key = String(rawOption || "SPX Express").trim().toLowerCase();
   return SHIPPING_OPTION_MAP.get(key) || SHIPPING_OPTIONS[0];
 }
 

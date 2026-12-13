@@ -113,7 +113,7 @@ export default function Reports() {
   const totalDiscount = valid.reduce((sum, order) => sum + Number(order.discount || 0), 0);
   const shippingByOption = new Map();
   valid.forEach((order) => {
-    const optionName = order.shipping_option || "Store pickup";
+    const optionName = order.shipping_option || "SPX Express";
     const prev = shippingByOption.get(optionName) || { orders: 0, shippingTotal: 0 };
     prev.orders += 1;
     prev.shippingTotal += Number(order.shipping || 0);

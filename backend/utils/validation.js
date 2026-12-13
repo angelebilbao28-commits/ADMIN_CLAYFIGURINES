@@ -59,7 +59,7 @@ export function validateOrderPayload(body) {
   const deliveryInstructions = cleanString(raw.deliveryInstructions, 500);
   const paymentMethod = cleanString(raw.paymentMethod, 50);
   const paymentReference = cleanString(raw.paymentReference, 120);
-  const shippingOption = cleanString(raw.shippingOption || raw.shipping_option || "Store pickup", 60);
+  const shippingOption = cleanString(raw.shippingOption || raw.shipping_option || "SPX Express", 60);
 
   if (!customerName || customerName.length < 2) {
     errors.push("Customer full name is required.");
@@ -196,7 +196,7 @@ export function mapOrderRow(row) {
     deliveryInstructions: String(row.delivery_instructions || ""),
     paymentMethod,
     paymentReference: paymentMethod === "Cash on Delivery" ? "" : String(row.payment_reference || ""),
-    shippingOption: String(row.shipping_option || "Store pickup"),
+    shippingOption: String(row.shipping_option || "SPX Express"),
     trackingNumber: String(row.tracking_number || ""),
     logisticsStatus: String(row.logistics_status || "Order Placed"),
     courierNotes: String(row.courier_notes || ""),

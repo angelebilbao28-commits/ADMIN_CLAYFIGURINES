@@ -71,7 +71,7 @@ function normalizeSalesRecords(orderRows, itemRows) {
         totalAmount: storedTotal || items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
         paymentMethod: rowString(row, ["payment_method", "payment_type", "payment"], "Not provided"),
         paymentStatus: displayStatus(rowString(row, ["payment_status"], "Unverified")),
-        shippingOption: rowString(row, ["shipping_option"], "Store pickup"),
+        shippingOption: rowString(row, ["shipping_option"], "SPX Express"),
         trackingNumber: rowString(row, ["tracking_number"], ""),
         logisticsStatus,
         courierNotes: rowString(row, ["courier_notes"], ""),

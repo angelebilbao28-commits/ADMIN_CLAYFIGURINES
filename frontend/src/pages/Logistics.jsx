@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Header, Kpi, State, Status, Table, displayDate, money } from "../components/UI";
 import adminApi from "../services/api";
 
-const SHIPPING_OPTIONS = ["Store pickup", "SPX Express", "J&T Express", "LBC Express"];
+const SHIPPING_OPTIONS = ["SPX Express", "J&T Express", "LBC Express"];
 const LOGISTICS_STATUSES = [
   "Order Placed",
   "Preparing Parcel",
@@ -28,7 +28,7 @@ function normalizeLogisticsOrders(orderRows = []) {
         customerName: String(row.customer_name || "Customer"),
         customerMobile: String(row.customer_mobile || ""),
         deliveryAddress: addressParts.join(", ") || "Not provided",
-        shippingOption: String(row.shipping_option || "Store pickup"),
+        shippingOption: String(row.shipping_option || "SPX Express"),
         shipping: Number(row.shipping || 0),
         trackingNumber: String(row.tracking_number || ""),
         logisticsStatus: isCancelled ? "Cancelled" : String(row.logistics_status || "Order Placed"),
@@ -62,7 +62,7 @@ export default function Logistics() {
   const [updatingId, setUpdatingId] = useState("");
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({
-    shippingOption: "Store pickup",
+    shippingOption: "SPX Express",
     trackingNumber: "",
     logisticsStatus: "Order Placed",
     courierNotes: "",
@@ -91,7 +91,7 @@ export default function Logistics() {
   const openModal = (order) => {
     setEditing(order);
     setForm({
-      shippingOption: order.shippingOption || "Store pickup",
+      shippingOption: order.shippingOption || "SPX Express",
       trackingNumber: order.trackingNumber || "",
       logisticsStatus: order.logisticsStatus || "Order Placed",
       courierNotes: order.courierNotes || "",
@@ -341,7 +341,7 @@ export default function Logistics() {
                         ? "JNT"
                         : form.shippingOption === "LBC Express"
                           ? "LBC"
-                          : "PKP";
+                          : "SPX";
                   setForm((f) => ({
                     ...f,
                     trackingNumber: `${prefix}${Date.now().toString().slice(-8)}`,
