@@ -2,6 +2,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Header, Kpi, State, Status, Table, dateLabel, peso } from "../components/UI";
 import adminApi from "../services/api";
 
+function getOrderReportStatus(order) {
+  if (String(order?.status || "").trim().toLowerCase() === "cancelled") {
+    return "Cancelled";
+  }
+  return String(order?.logistics_status || order?.status || "Order Placed").trim() || "Order Placed";
+}
+
+function reportStatusTone(status) {
+  const s = String(status || "").toLowerCase();
+  if (s === "delivered" || s === "completed") return "green";
+  if (s === "cancelled") return "gray";
+  if (["picked up by courier", "in transit", "out for delivery"].includes(s)) return "pink";
+  return "yellow";
+}
+
 export default function Reports() {
   const cached = adminApi.getCached("/api/admin/reports");
   const [orders, setOrders] = useState(cached?.orders || []);
@@ -49,7 +64,7 @@ export default function Reports() {
 
   const valid = filtered.filter(
     (order) =>
-      order.status.toLowerCase() !== "cancelled" &&
+      getOrderReportStatus(order).toLowerCase() !== "cancelled" &&
       !["failed", "refunded"].includes(order.payment_status?.toLowerCase() ?? "")
   );
   const validIds = new Set(valid.map((order) => order.order_id));
@@ -167,7 +182,7 @@ export default function Reports() {
                     o.order_number,
                     o.customer_name,
                     o.created_at,
-                    o.status,
+                    getOrderReportStatus(o),
                     o.payment_status ?? "unverified",
                     o.subtotal,
                     o.shipping,
@@ -225,18 +240,21 @@ export default function Reports() {
           {filtered.length ? (
             <Table
               headers={["ORDER", "CUSTOMER", "DATE", "STATUS", "SUBTOTAL", "SHIPPING", "DISCOUNT", "TOTAL"]}
-              rows={filtered.map((order) => [
-                order.order_number,
-                order.customer_name,
-                dateLabel(order.created_at),
-                <Status tone={order.status.toLowerCase() === "cancelled" ? "gray" : "green"}>
-                  {order.status}
-                </Status>,
-                peso(order.subtotal),
-                peso(order.shipping),
-                peso(order.discount),
-                peso(order.total_amount),
-              ])}
+              rows={filtered.map((order) => {
+                const orderStatus = getOrderReportStatus(order);
+                return [
+                  order.order_number,
+                  order.customer_name,
+                  dateLabel(order.created_at),
+                  <Status tone={reportStatusTone(orderStatus)}>
+                    {orderStatus}
+                  </Status>,
+                  peso(order.subtotal),
+                  peso(order.shipping),
+                  peso(order.discount),
+                  peso(order.total_amount),
+                ];
+              })}
             />
           ) : (
             <div className="empty-state">No orders exist in the selected date range.</div>

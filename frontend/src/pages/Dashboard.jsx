@@ -50,7 +50,11 @@ function normalizeSalesRecords(orderRows, itemRows) {
         totalAmount: storedTotal || items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
         paymentMethod: rowString(row, ["payment_method", "payment_type"], "Not provided"),
         paymentStatus: displayStatus(rowString(row, ["payment_status"], "Unverified")),
-        status: displayStatus(rowString(row, ["order_status", "status"], "Pending")),
+        status:
+          displayStatus(rowString(row, ["order_status", "status"], "Pending")) === "Cancelled"
+            ? "Cancelled"
+            : rowString(row, ["logistics_status"], "") ||
+              displayStatus(rowString(row, ["order_status", "status"], "Order Placed")),
         items,
       };
     })
@@ -812,9 +816,9 @@ export default function Dashboard({ onNavigate, onLowStock }) {
                 tone={
                   order.status === "Cancelled"
                     ? "gray"
-                    : order.status === "Completed"
+                    : order.status === "Completed" || order.status === "Delivered"
                       ? "green"
-                      : order.status === "Confirmed"
+                      : ["Picked Up by Courier", "In Transit", "Out for Delivery", "Confirmed"].includes(order.status)
                         ? "pink"
                         : "yellow"
                 }

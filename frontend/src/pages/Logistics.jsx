@@ -20,6 +20,8 @@ function normalizeLogisticsOrders(orderRows = []) {
       const addressParts = ["delivery_address", "barangay", "city", "province", "postal_code"]
         .map((key) => (typeof row?.[key] === "string" ? row[key].trim() : ""))
         .filter(Boolean);
+      const orderStatus = String(row.status || "Pending");
+      const isCancelled = orderStatus.trim().toLowerCase() === "cancelled";
       return {
         id: String(row.order_id || row.id || `order-${index}`),
         orderNumber: String(row.order_number || row.order_id || ""),
@@ -29,9 +31,9 @@ function normalizeLogisticsOrders(orderRows = []) {
         shippingOption: String(row.shipping_option || "Store pickup"),
         shipping: Number(row.shipping || 0),
         trackingNumber: String(row.tracking_number || ""),
-        logisticsStatus: String(row.logistics_status || "Order Placed"),
+        logisticsStatus: isCancelled ? "Cancelled" : String(row.logistics_status || "Order Placed"),
         courierNotes: String(row.courier_notes || ""),
-        orderStatus: String(row.status || "Pending"),
+        orderStatus,
         createdAt: String(row.created_at || ""),
       };
     })
@@ -165,7 +167,11 @@ export default function Logistics() {
     (o) => !["Delivered", "Cancelled"].includes(o.logisticsStatus)
   ).length;
   const totalShippingFees = orders
-    .filter((o) => o.orderStatus.toLowerCase() !== "cancelled")
+    .filter(
+      (o) =>
+        o.orderStatus.toLowerCase() !== "cancelled" &&
+        o.logisticsStatus.toLowerCase() !== "cancelled"
+    )
     .reduce((sum, o) => sum + o.shipping, 0);
 
   return (

@@ -909,6 +909,11 @@ export async function updateOrderLogistics(req, res, next) {
         throw httpError(400, "Unsupported logistics status.");
       }
       patch.logistics_status = matched;
+      if (matched === "Cancelled") {
+        patch.status = "Cancelled";
+      } else if (matched === "Delivered") {
+        patch.status = "Completed";
+      }
     }
 
     if (body.courier_notes !== undefined || body.courierNotes !== undefined) {
