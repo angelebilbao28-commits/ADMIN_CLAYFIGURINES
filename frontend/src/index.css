@@ -55,7 +55,7 @@ h1,h2,h3{color:var(--pink-900);letter-spacing:-.01em}
 .sidebar nav button{border-radius:14px;font-weight:600;color:var(--pink-900);transition:transform .2s ease,background .2s ease,box-shadow .2s ease}
 .sidebar nav button:hover{background:rgba(255,255,255,.65);transform:translateX(3px)}
 .sidebar nav button.active{background:linear-gradient(135deg,#EE90B7 0%,#E34D89 45%,#E02F76 85%,#CC2B6B 100%);color:white;box-shadow:inset 0 1.5px 1px rgba(255,255,255,.65),0 3px 0 #B92761,0 8px 18px rgba(204,43,107,.28)}
-.topbar{background:rgba(255,251,253,.88);backdrop-filter:blur(14px);border-bottom:1.5px solid #F4AFCA}
+.topbar{position:relative;z-index:100;background:rgba(255,251,253,.88);backdrop-filter:blur(14px);border-bottom:1.5px solid #F4AFCA}
 .workspace main{background:transparent}
 .button{background:linear-gradient(135deg,#EE90B7 0%,#E34D89 45%,#E02F76 80%,#CC2B6B 100%);border-color:rgba(255,255,255,.5);border-radius:999px;font-weight:600;box-shadow:inset 0 2px 1.5px rgba(255,255,255,.65),0 3px 0 #B92761,0 8px 18px rgba(204,43,107,.24);transition:transform .2s ease,box-shadow .2s ease,background .2s ease}
 .button:hover{background:linear-gradient(135deg,#E871A0 0%,#E02F76 50%,#B92761 100%);transform:translateY(-2px);box-shadow:inset 0 2px 1.5px rgba(255,255,255,.65),0 4px 0 #A82358,0 12px 24px rgba(185,39,97,.32)}
