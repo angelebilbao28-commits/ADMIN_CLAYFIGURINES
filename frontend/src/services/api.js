@@ -156,6 +156,7 @@ export async function apiRequest(path, options = {}) {
       method,
       headers: requestHeaders,
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      cache: upperMethod === "GET" ? "no-store" : "default",
     });
 
     if (
@@ -189,6 +190,8 @@ export async function apiRequest(path, options = {}) {
     if (useCache) {
       responseCache.set(path, data);
       writeStorageCacheEntry(path, data);
+    } else if (upperMethod !== "GET") {
+      inflightGets.clear();
     }
 
     return data;

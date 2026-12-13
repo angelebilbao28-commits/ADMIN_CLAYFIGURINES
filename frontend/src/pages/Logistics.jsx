@@ -115,9 +115,23 @@ export default function Logistics() {
       )
     );
     try {
-      await adminApi.updateOrderLogistics(order.id, {
+      const res = await adminApi.updateOrderLogistics(order.id, {
         logistics_status: nextLogisticsStatus,
       });
+      const updatedOrder = res?.order;
+      if (updatedOrder) {
+        setOrders((current) =>
+          current.map((item) =>
+            item.id === order.id
+              ? {
+                  ...item,
+                  logisticsStatus: updatedOrder.logistics_status || nextLogisticsStatus,
+                  orderStatus: updatedOrder.status || item.orderStatus,
+                }
+              : item
+          )
+        );
+      }
       await Promise.allSettled([
         load({ silent: true }),
         adminApi.getReports(),
