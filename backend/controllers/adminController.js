@@ -929,6 +929,10 @@ export async function updateOrderLogistics(req, res, next) {
       patch.courier_notes = notes || null;
     }
 
+    if (Object.keys(patch).length <= 1) {
+      throw httpError(400, "No logistics fields provided to update.");
+    }
+
     const updated = unwrap(
       await supabaseAdmin
         .from("orders")
@@ -938,6 +942,13 @@ export async function updateOrderLogistics(req, res, next) {
         .single(),
       "Unable to update order logistics."
     );
+
+    if (patch.logistics_status && updated?.logistics_status !== patch.logistics_status) {
+      throw httpError(
+        500,
+        `Logistics status did not persist (expected "${patch.logistics_status}", got "${updated?.logistics_status || ""}").`
+      );
+    }
 
     const statusHistory = await getOrderStatusHistory(id, updated);
     return res.json({ order: { ...updated, status_history: statusHistory, statusHistory } });

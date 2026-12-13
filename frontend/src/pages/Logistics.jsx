@@ -119,6 +119,14 @@ export default function Logistics() {
         logistics_status: nextLogisticsStatus,
       });
       const updatedOrder = res?.order;
+      if (
+        updatedOrder?.logistics_status &&
+        updatedOrder.logistics_status !== nextLogisticsStatus
+      ) {
+        throw new Error(
+          `Server returned "${updatedOrder.logistics_status}" instead of "${nextLogisticsStatus}".`
+        );
+      }
       if (updatedOrder) {
         setOrders((current) =>
           current.map((item) =>
