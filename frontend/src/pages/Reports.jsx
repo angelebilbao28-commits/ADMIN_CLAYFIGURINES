@@ -116,6 +116,9 @@ export default function Reports() {
   const grossSubtotal = valid.reduce((sum, order) => sum + Number(order.subtotal || 0), 0);
   const totalShipping = valid.reduce((sum, order) => sum + Number(order.shipping || 0), 0);
   const totalDiscount = valid.reduce((sum, order) => sum + Number(order.discount || 0), 0);
+  const vatableSales = Math.max(0, grossSubtotal - totalDiscount);
+  const totalVat = (vatableSales * 0.12) / 1.12;
+  const netSalesAfterTax = vatableSales - totalVat;
   const shippingByOption = new Map();
   valid.forEach((order) => {
     const optionName = order.shipping_option || "SPX Express";
@@ -232,14 +235,14 @@ export default function Reports() {
               detail="Item totals before shipping & discounts"
             />
             <Kpi
-              label="Total Shipping Fees"
-              value={peso(totalShipping)}
-              detail={`${valid.filter((o) => Number(o.shipping || 0) > 0).length} orders with shipping`}
+              label="VAT (12%)"
+              value={peso(totalVat)}
+              detail="Tax deducted from vatable sales"
             />
             <Kpi
-              label="Total Discounts"
-              value={peso(totalDiscount)}
-              detail={`${valid.filter((o) => Number(o.discount || 0) > 0).length} discounted orders`}
+              label="Net Sales (After Tax)"
+              value={peso(netSalesAfterTax)}
+              detail={`Shipping ${peso(totalShipping)} · Discounts ${peso(totalDiscount)}`}
             />
           </div>
 

@@ -546,12 +546,21 @@ export default function Sales() {
               )}
             </div>
             <div className="order-total">
-              <span>
-                Subtotal {money(selected.subtotal)} · VAT included{" "}
-                {money((Math.max(0, selected.subtotal - selected.discount) * TAX_RATE) / (1 + TAX_RATE))} · Shipping {money(selected.shipping)} · Discount{" "}
-                {money(selected.discount)}
-              </span>
-              <strong>{money(selected.totalAmount)}</strong>
+              {(() => {
+                const netBeforeVat = Math.max(0, selected.subtotal - selected.discount);
+                const vatAmount = (netBeforeVat * TAX_RATE) / (1 + TAX_RATE);
+                const netSalesAfterTax = netBeforeVat - vatAmount;
+                return (
+                  <>
+                    <span>
+                      Subtotal {money(selected.subtotal)} · Shipping {money(selected.shipping)} · Discount{" "}
+                      {money(selected.discount)} · VAT (12%) {money(vatAmount)} · Net Sales (after tax){" "}
+                      {money(netSalesAfterTax)}
+                    </span>
+                    <strong>{money(selected.totalAmount)}</strong>
+                  </>
+                );
+              })()}
             </div>
           </section>
         </div>
