@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Header, Kpi, Status, Table, displayDate, displayStatus, money } from "../components/UI";
+import { Header, Kpi, Status, Table, displayDate, displayStatus, money, peso } from "../components/UI";
 import adminApi from "../services/api";
 
 const TAX_RATE = 0.12;
@@ -549,15 +549,20 @@ export default function Sales() {
               {(() => {
                 const netBeforeVat = Math.max(0, selected.subtotal - selected.discount);
                 const vatAmount = (netBeforeVat * TAX_RATE) / (1 + TAX_RATE);
-                const netSalesAfterTax = netBeforeVat - vatAmount;
+                const salesExcludingVat = netBeforeVat - vatAmount;
                 return (
                   <>
                     <span>
-                      Subtotal {money(selected.subtotal)} · Shipping {money(selected.shipping)} · Discount{" "}
-                      {money(selected.discount)} · VAT (12%) {money(vatAmount)} · Net Sales (after tax){" "}
-                      {money(netSalesAfterTax)}
+                      Subtotal {peso(selected.subtotal)} · Shipping {peso(selected.shipping)} · Discount{" "}
+                      {peso(selected.discount)} · Included VAT (12%) {peso(vatAmount)} ·{" "}
+                      <b>Sales excluding VAT: {peso(salesExcludingVat)}</b>
                     </span>
-                    <strong>{money(selected.totalAmount)}</strong>
+                    <div style={{ textAlign: "right" }}>
+                      <small style={{ display: "block", color: "var(--muted)", fontWeight: 600 }}>
+                        Customer pays
+                      </small>
+                      <strong>{peso(selected.totalAmount)}</strong>
+                    </div>
                   </>
                 );
               })()}

@@ -211,9 +211,9 @@ export default function Reports() {
 
       <div className="kpi-row four">
             <Kpi
-              label="Live Sales"
+              label="Customer Payments"
               value={peso(revenue)}
-              detail="Excludes cancelled, failed, and refunded orders"
+              detail="Total paid (excludes cancelled, failed, refunded)"
             />
             <Kpi label="Orders" value={String(filtered.length)} detail="Selected date range" />
             <Kpi
@@ -235,12 +235,12 @@ export default function Reports() {
               detail="Item totals before shipping & discounts"
             />
             <Kpi
-              label="VAT (12%)"
+              label="Included VAT (12%)"
               value={peso(totalVat)}
-              detail="Tax deducted from vatable sales"
+              detail="Extracted from VAT-inclusive sales"
             />
             <Kpi
-              label="Net Sales (After Tax)"
+              label="Sales Excluding VAT"
               value={peso(netSalesAfterTax)}
               detail={`Shipping ${peso(totalShipping)} · Discounts ${peso(totalDiscount)}`}
             />
