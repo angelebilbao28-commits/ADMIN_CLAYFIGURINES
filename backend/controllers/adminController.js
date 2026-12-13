@@ -909,10 +909,18 @@ export async function updateOrderLogistics(req, res, next) {
         throw httpError(400, "Unsupported logistics status.");
       }
       patch.logistics_status = matched;
-      if (matched === "Cancelled") {
-        patch.status = "Cancelled";
-      } else if (matched === "Delivered") {
-        patch.status = "Completed";
+      const logisticsToOrderStatus = {
+        "Order Placed": "Pending",
+        "Preparing Parcel": "Processing",
+        "Ready for Pickup": "Processing",
+        "Picked Up by Courier": "Shipped",
+        "In Transit": "Shipped",
+        "Out for Delivery": "Shipped",
+        Delivered: "Delivered",
+        Cancelled: "Cancelled",
+      };
+      if (logisticsToOrderStatus[matched]) {
+        patch.status = logisticsToOrderStatus[matched];
       }
     }
 
