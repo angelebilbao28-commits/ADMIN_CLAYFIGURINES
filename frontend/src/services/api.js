@@ -219,23 +219,27 @@ export function fileToBase64(file) {
   });
 }
 
+export function patchOrderInCache(updatedOrder) {
+  if (!updatedOrder) return;
+  const orderId = String(updatedOrder.order_id || updatedOrder.id || "");
+  if (!orderId) return;
+
+  for (const path of ["/api/admin/orders", "/api/admin/reports", "/api/admin/dashboard"]) {
+    const cached = getCachedResponse(path);
+    if (!cached || !Array.isArray(cached.orders)) continue;
+    const nextOrders = cached.orders.map((row) =>
+      String(row.order_id || row.id || "") === orderId ? { ...row, ...updatedOrder } : row
+    );
+    const nextData = { ...cached, orders: nextOrders };
+    responseCache.set(path, nextData);
+    writeStorageCacheEntry(path, nextData);
+  }
+}
+
 export const adminApi = {
   getCached: getCachedResponse,
   clearCache: clearResponseCache,
-  patchOrderInCaches: (updatedOrder) => {
-    if (!updatedOrder?.order_id) return;
-    const targetId = String(updatedOrder.order_id);
-    for (const path of ["/api/admin/orders", "/api/admin/reports", "/api/admin/dashboard"]) {
-      const cached = getCachedResponse(path);
-      if (!cached || !Array.isArray(cached.orders)) continue;
-      const nextOrders = cached.orders.map((row) =>
-        String(row.order_id || row.id) === targetId ? { ...row, ...updatedOrder } : row
-      );
-      const nextPayload = { ...cached, orders: nextOrders };
-      responseCache.set(path, nextPayload);
-      writeStorageCacheEntry(path, nextPayload);
-    }
-  },
+  patchOrderInCache,
   prefetchAll: () =>
     Promise.allSettled([
       apiRequest("/api/admin/dashboard"),

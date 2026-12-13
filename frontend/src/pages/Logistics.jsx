@@ -128,7 +128,7 @@ export default function Logistics() {
         );
       }
       if (updatedOrder) {
-        adminApi.patchOrderInCaches(updatedOrder);
+        adminApi.patchOrderInCache(updatedOrder);
         setOrders((current) =>
           current.map((item) =>
             item.id === order.id
@@ -163,26 +163,11 @@ export default function Logistics() {
         logistics_status: form.logisticsStatus,
         courier_notes: form.courierNotes.trim(),
       });
-      const updatedOrder = res?.order;
-      if (updatedOrder) {
-        adminApi.patchOrderInCaches(updatedOrder);
-        setOrders((current) =>
-          current.map((item) =>
-            item.id === editing.id
-              ? {
-                  ...item,
-                  shippingOption: updatedOrder.shipping_option || form.shippingOption,
-                  trackingNumber: updatedOrder.tracking_number ?? form.trackingNumber.trim(),
-                  logisticsStatus: updatedOrder.logistics_status || form.logisticsStatus,
-                  courierNotes: updatedOrder.courier_notes ?? form.courierNotes.trim(),
-                  shipping: Number(updatedOrder.shipping ?? item.shipping),
-                  orderStatus: updatedOrder.status || item.orderStatus,
-                }
-              : item
-          )
-        );
+      if (res?.order) {
+        adminApi.patchOrderInCache(res.order);
       }
       setEditing(null);
+      await load({ silent: true });
       setNotice(`Logistics saved for Order #${editing.orderNumber}.`);
     } catch (err) {
       setError(err?.message || "Unable to save logistics details.");
@@ -298,6 +283,7 @@ export default function Logistics() {
             o.trackingNumber || <span style={{ color: "var(--muted)" }}>Pending</span>,
             money(o.shipping),
             <select
+              key={o.id}
               className="status-select"
               value={o.logisticsStatus}
               disabled={updatingId === o.id}

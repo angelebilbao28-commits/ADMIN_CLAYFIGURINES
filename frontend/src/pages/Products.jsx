@@ -322,16 +322,6 @@ export default function Products() {
     void load({ silent: Boolean(adminApi.getCached("/api/admin/products")) });
   }, [load]);
 
-  useEffect(() => {
-    const onFocus = () => {
-      if (!editing && !editingCategory && !viewing) {
-        void load({ silent: true });
-      }
-    };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [load, editing, editingCategory, viewing]);
-
   const categoryMap = new Map(categories.map((item) => [item.category_id, item.category_name]));
   const shown = products.filter(
     (product) =>

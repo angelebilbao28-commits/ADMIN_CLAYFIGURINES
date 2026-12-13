@@ -31,14 +31,6 @@ export default function Customers() {
     void load({ silent: Boolean(adminApi.getCached("/api/admin/customers")) });
   }, [load]);
 
-  useEffect(() => {
-    const onFocus = () => {
-      if (!selected) void load({ silent: true });
-    };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [load, selected]);
-
   if (loading) {
     return (
       <>

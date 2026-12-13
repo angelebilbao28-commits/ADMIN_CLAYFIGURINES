@@ -443,16 +443,6 @@ export default function Inventory() {
     void load({ silent: Boolean(adminApi.getCached("/api/admin/inventory")) });
   }, [load]);
 
-  useEffect(() => {
-    const onFocus = () => {
-      if (!editing && !editingMaterial) {
-        void load({ silent: true });
-      }
-    };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [load, editing, editingMaterial]);
-
   const removeMaterial = async (material) => {
     if (!window.confirm(`Delete raw material "${material.material_name}"?`)) return;
     setError("");
