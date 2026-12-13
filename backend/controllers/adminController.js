@@ -829,6 +829,7 @@ export async function updateOrderStatus(req, res, next) {
     }
 
     let refunded = false;
+    let codPaid = false;
     if (nextStatus === "Cancelled") {
       await releaseOrderInventory({
         orderId: id,
@@ -848,6 +849,27 @@ export async function updateOrderStatus(req, res, next) {
         actorId: req.user.id,
         allowLegacyUnstocked: true,
       });
+      if (
+        nextStatus === "Delivered" &&
+        String(order.payment_method || "").trim().toLowerCase() === "cash on delivery"
+      ) {
+        codPaid = true;
+        const existingPay = await getPaymentRecord(id);
+        await savePaymentRecord({
+          orderId: id,
+          userId: order.user_id,
+          orderNumber: order.order_number,
+          paymentMethod: order.payment_method,
+          paymentReference: existingPay?.payment_reference || order.payment_reference || null,
+          amount: order.total_amount,
+          proofFilePath: existingPay?.proof_file_path || null,
+          proofFileName: existingPay?.proof_file_name || null,
+          status: "paid",
+          reviewedBy: req.user.id,
+          reviewedAt: new Date().toISOString(),
+          reviewNotes: "COD automatically marked paid upon delivery",
+        });
+      }
     }
 
     const now = new Date().toISOString();
@@ -855,6 +877,8 @@ export async function updateOrderStatus(req, res, next) {
     if (nextStatus === "Cancelled") {
       statusPatch.logistics_status = "Cancelled";
       if (refunded) statusPatch.payment_status = "refunded";
+    } else if (codPaid) {
+      statusPatch.payment_status = "paid";
     }
     const updated = unwrap(
       await supabaseAdmin
@@ -949,6 +973,26 @@ export async function updateOrderLogistics(req, res, next) {
         if (refundRes.refunded) {
           patch.payment_status = "refunded";
         }
+      } else if (
+        matched === "Delivered" &&
+        String(order.payment_method || "").trim().toLowerCase() === "cash on delivery"
+      ) {
+        patch.payment_status = "paid";
+        const existingPay = await getPaymentRecord(id);
+        await savePaymentRecord({
+          orderId: id,
+          userId: order.user_id,
+          orderNumber: order.order_number,
+          paymentMethod: order.payment_method,
+          paymentReference: existingPay?.payment_reference || order.payment_reference || null,
+          amount: order.total_amount,
+          proofFilePath: existingPay?.proof_file_path || null,
+          proofFileName: existingPay?.proof_file_name || null,
+          status: "paid",
+          reviewedBy: req.user.id,
+          reviewedAt: new Date().toISOString(),
+          reviewNotes: "COD automatically marked paid upon delivery",
+        });
       }
     }
 

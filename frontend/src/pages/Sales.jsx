@@ -66,6 +66,23 @@ function normalizeSalesRecords(orderRows, itemRows) {
         rawStatus === "Cancelled"
           ? "Cancelled"
           : rowString(row, ["logistics_status"], "Order Placed");
+      const paymentMethod = rowString(row, ["payment_method", "payment_type", "payment"], "Not provided");
+      const rawPaymentStatus = rowString(row, ["payment_status"], "unverified").toLowerCase();
+      let paymentStatus = displayStatus(rawPaymentStatus);
+      if (paymentMethod.toLowerCase() === "cash on delivery") {
+        if (
+          logisticsStatus.toLowerCase() === "delivered" ||
+          rawStatus === "Completed" ||
+          rawStatus === "Delivered" ||
+          ["paid", "approved", "verified"].includes(rawPaymentStatus)
+        ) {
+          paymentStatus = "Paid";
+        } else if (rawStatus === "Cancelled") {
+          paymentStatus = "Cancelled";
+        } else {
+          paymentStatus = "Pending Payment";
+        }
+      }
 
       return {
         id,
@@ -77,8 +94,8 @@ function normalizeSalesRecords(orderRows, itemRows) {
         deliveryAddress: addressParts.join(", ") || rowString(row, ["shipping_address", "address"], "Not provided"),
         orderDate: rowString(row, ["created_at", "order_date", "placed_at", "date"]),
         totalAmount: storedTotal || items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
-        paymentMethod: rowString(row, ["payment_method", "payment_type", "payment"], "Not provided"),
-        paymentStatus: displayStatus(rowString(row, ["payment_status"], "Unverified")),
+        paymentMethod,
+        paymentStatus,
         shippingOption: rowString(row, ["shipping_option"], "SPX Express"),
         trackingNumber: rowString(row, ["tracking_number"], ""),
         logisticsStatus,
@@ -416,24 +433,20 @@ export default function Sales() {
                 <div className="payment-verify-head">
                   <div>
                     <h3>Cash on Delivery Payment</h3>
-                    <small>Collect cash upon delivery and mark paid when received.</small>
+                    <small>Automatically marked Paid once the order is delivered.</small>
                   </div>
-                  <Status tone={selected.paymentStatus === "Approved" ? "green" : "yellow"}>
+                  <Status
+                    tone={
+                      selected.paymentStatus === "Paid"
+                        ? "green"
+                        : selected.paymentStatus === "Cancelled"
+                          ? "gray"
+                          : "yellow"
+                    }
+                  >
                     {selected.paymentStatus}
                   </Status>
                 </div>
-                {selected.paymentStatus !== "Approved" && selected.status !== "Cancelled" && (
-                  <div className="modal-actions">
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={verifyingPayment}
-                      onClick={() => void handlePaymentVerification("approved")}
-                    >
-                      {verifyingPayment ? "Saving…" : "Mark COD Payment Received"}
-                    </button>
-                  </div>
-                )}
               </div>
             ) : (
               <div className="payment-verify-panel">
