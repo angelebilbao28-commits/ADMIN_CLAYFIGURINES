@@ -24,6 +24,14 @@ function rowNumber(row, keys) {
   return 0;
 }
 
+function salesStatusTone(status) {
+  const s = String(status || "").toLowerCase();
+  if (s === "delivered" || s === "completed") return "green";
+  if (s === "cancelled") return "gray";
+  if (["picked up by courier", "in transit", "out for delivery"].includes(s)) return "pink";
+  return "yellow";
+}
+
 function normalizeSalesRecords(orderRows, itemRows) {
   const normalizedItems = itemRows.map((row, index) => ({
     id: rowString(row, ["id", "order_item_id"], `item-${index}`),
@@ -45,6 +53,12 @@ function normalizeSalesRecords(orderRows, itemRows) {
         .map((key) => rowString(row, [key]))
         .filter(Boolean);
 
+      const rawStatus = displayStatus(rowString(row, ["order_status", "status"], "Pending"));
+      const logisticsStatus =
+        rawStatus === "Cancelled"
+          ? "Cancelled"
+          : rowString(row, ["logistics_status"], "Order Placed");
+
       return {
         id,
         orderNumber: rowString(row, ["order_number", "order_no", "reference_number", "transaction_id"], id),
@@ -59,12 +73,12 @@ function normalizeSalesRecords(orderRows, itemRows) {
         paymentStatus: displayStatus(rowString(row, ["payment_status"], "Unverified")),
         shippingOption: rowString(row, ["shipping_option"], "Store pickup"),
         trackingNumber: rowString(row, ["tracking_number"], ""),
-        logisticsStatus: rowString(row, ["logistics_status"], "Order Placed"),
+        logisticsStatus,
         courierNotes: rowString(row, ["courier_notes"], ""),
         subtotal: rowNumber(row, ["subtotal"]),
         shipping: rowNumber(row, ["shipping"]),
         discount: rowNumber(row, ["discount"]),
-        status: displayStatus(rowString(row, ["order_status", "status"], "Pending")),
+        status: logisticsStatus,
         statusHistory: Array.isArray(row.status_history) ? row.status_history : [],
         items,
         raw: row,
@@ -214,6 +228,9 @@ export default function Sales() {
         </small>
       )}
     </div>,
+    <Status tone={salesStatusTone(order.logisticsStatus)}>
+      {order.logisticsStatus}
+    </Status>,
     <button className="text-action" onClick={() => setSelected(order)}>
       View Order
     </button>,
@@ -274,7 +291,7 @@ export default function Sales() {
             <div className="empty-state">No orders match your search.</div>
           ) : (
             <Table
-              headers={["ORDER NUMBER", "CUSTOMER", "PRODUCTS", "ORDER DATE", "TOTAL", "PAYMENT", "LOGISTICS", "ACTION"]}
+              headers={["ORDER NUMBER", "CUSTOMER", "PRODUCTS", "ORDER DATE", "TOTAL", "PAYMENT", "LOGISTICS", "STATUS", "ACTION"]}
               rows={rows}
             />
           )}
@@ -312,6 +329,14 @@ export default function Sales() {
                 <b>
                   {selected.paymentMethod} · {selected.paymentStatus}
                 </b>
+              </div>
+              <div>
+                <small>Status</small>
+                <div>
+                  <Status tone={salesStatusTone(selected.logisticsStatus)}>
+                    {selected.logisticsStatus}
+                  </Status>
+                </div>
               </div>
               <div className="full">
                 <small>Delivery Address</small>
