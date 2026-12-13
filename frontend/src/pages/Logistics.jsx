@@ -99,16 +99,33 @@ export default function Logistics() {
   };
 
   const quickStatusChange = async (order, nextLogisticsStatus) => {
+    const previousOrders = orders;
     setUpdatingId(order.id);
     setError("");
     setNotice("");
+    setOrders((current) =>
+      current.map((item) =>
+        item.id === order.id
+          ? {
+              ...item,
+              logisticsStatus: nextLogisticsStatus,
+              orderStatus: nextLogisticsStatus === "Cancelled" ? "Cancelled" : item.orderStatus === "Cancelled" ? "Processing" : item.orderStatus,
+            }
+          : item
+      )
+    );
     try {
       await adminApi.updateOrderLogistics(order.id, {
         logistics_status: nextLogisticsStatus,
       });
-      await load({ silent: true });
+      await Promise.allSettled([
+        load({ silent: true }),
+        adminApi.getReports(),
+        adminApi.getDashboard(),
+      ]);
       setNotice(`Order #${order.orderNumber} logistics updated to ${nextLogisticsStatus}.`);
     } catch (err) {
+      setOrders(previousOrders);
       setError(err?.message || "Unable to update logistics status.");
     } finally {
       setUpdatingId("");
@@ -129,7 +146,11 @@ export default function Logistics() {
         courier_notes: form.courierNotes.trim(),
       });
       setEditing(null);
-      await load({ silent: true });
+      await Promise.allSettled([
+        load({ silent: true }),
+        adminApi.getReports(),
+        adminApi.getDashboard(),
+      ]);
       setNotice(`Logistics saved for Order #${editing.orderNumber}.`);
     } catch (err) {
       setError(err?.message || "Unable to save logistics details.");
