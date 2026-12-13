@@ -203,7 +203,7 @@ router.post("/", async (req, res, next) => {
         user_id: req.user.id,
         order_number: orderNumber,
         status: "Pending",
-        payment_status: "unverified",
+        payment_status: orderInput.paymentMethod === "Cash on Delivery" ? "pending" : "unverified",
         customer_name: orderInput.customerName,
         customer_email: orderInput.customerEmail,
         customer_mobile: orderInput.customerMobile,
