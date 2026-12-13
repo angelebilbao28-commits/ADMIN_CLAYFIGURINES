@@ -926,6 +926,13 @@ export async function updateOrderLogistics(req, res, next) {
       if (logisticsToOrderStatus[matched]) {
         patch.status = logisticsToOrderStatus[matched];
       }
+      if (matched === "Cancelled" && String(order.status || "").trim().toLowerCase() !== "cancelled") {
+        await releaseOrderInventory({
+          orderId: id,
+          orderNumber: order.order_number || id,
+          actorId: req.user.id,
+        });
+      }
     }
 
     if (body.courier_notes !== undefined || body.courierNotes !== undefined) {

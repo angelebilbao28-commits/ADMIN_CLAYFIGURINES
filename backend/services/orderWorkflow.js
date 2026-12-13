@@ -19,7 +19,7 @@ export const ALLOWED_ORDER_TRANSITIONS = new Map([
   ["Shipped", new Set(["Delivered", "Cancelled"])],
 ]);
 
-export const CUSTOMER_CANCELLABLE_STATUSES = new Set(["Pending", "Confirmed", "Processing"]);
+export const CUSTOMER_CANCELLABLE_STATUSES = new Set(["Pending"]);
 
 export async function tryLogInventoryTransaction(row) {
   const { error } = await supabaseAdmin.from("inventory_transactions").insert(row);
