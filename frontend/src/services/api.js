@@ -27,16 +27,51 @@ export function saveStoredSession(session) {
   }
 }
 
+const CACHE_STORAGE_KEY = "minilikha_admin_api_cache";
 const responseCache = new Map();
 const inflightGets = new Map();
 
+function readStorageCache() {
+  try {
+    const raw = sessionStorage.getItem(CACHE_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStorageCacheEntry(path, data) {
+  try {
+    const current = readStorageCache();
+    current[path] = data;
+    sessionStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function getCachedResponse(path) {
-  return responseCache.get(path) ?? null;
+  if (responseCache.has(path)) {
+    return responseCache.get(path) ?? null;
+  }
+  const stored = readStorageCache();
+  if (Object.prototype.hasOwnProperty.call(stored, path)) {
+    responseCache.set(path, stored[path]);
+    return stored[path] ?? null;
+  }
+  return null;
 }
 
 export function clearResponseCache() {
   responseCache.clear();
   inflightGets.clear();
+  try {
+    sessionStorage.removeItem(CACHE_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function clearStoredSession() {
@@ -153,8 +188,7 @@ export async function apiRequest(path, options = {}) {
 
     if (useCache) {
       responseCache.set(path, data);
-    } else if (upperMethod !== "GET" && !path.startsWith("/api/admin/auth/refresh")) {
-      responseCache.clear();
+      writeStorageCacheEntry(path, data);
     }
 
     return data;
