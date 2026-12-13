@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Header, Kpi, ProductImage, Status, Table, displayDate, displayStatus, money } from "../components/UI";
+import { Header, Kpi, ProductImage, Status, Table, displayDate, displayStatus, money, peso } from "../components/UI";
 import adminApi from "../services/api";
 import { getActiveCurrency } from "../utils/currency";
 
@@ -47,6 +47,9 @@ function normalizeSalesRecords(orderRows, itemRows) {
         customerName: rowString(row, ["customer_name", "full_name", "recipient_name"], "Customer"),
         customerEmail: rowString(row, ["customer_email", "email"], "Not provided"),
         orderDate: rowString(row, ["created_at", "order_date", "placed_at", "date"]),
+        subtotal: rowNumber(row, ["subtotal"]),
+        discount: rowNumber(row, ["discount"]),
+        shipping: rowNumber(row, ["shipping"]),
         totalAmount: storedTotal || items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
         paymentMethod: rowString(row, ["payment_method", "payment_type"], "Not provided"),
         paymentStatus: displayStatus(rowString(row, ["payment_status"], "Unverified")),
@@ -342,6 +345,13 @@ export default function Dashboard({ onNavigate, onLowStock }) {
     (order) => order.status !== "Cancelled" && !["Failed", "Refunded"].includes(order.paymentStatus)
   );
   const totalSales = validOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+  const vatableSales = validOrders.reduce(
+    (sum, order) =>
+      sum + Math.max(0, (order.subtotal || order.totalAmount) - (order.discount || 0)),
+    0
+  );
+  const totalVat = (vatableSales * 0.12) / 1.12;
+  const salesExcludingVat = vatableSales - totalVat;
   const itemsSold = validOrders.reduce(
     (sum, order) => sum + order.items.reduce((itemSum, item) => itemSum + item.quantity, 0),
     0
@@ -515,19 +525,19 @@ export default function Dashboard({ onNavigate, onLowStock }) {
 
       <div className="kpi-row four">
         <Kpi
-          label="Sales"
-          value={money(totalSales)}
-          detail={`${validOrders.length} active/completed orders (excludes cancelled)`}
+          label="Total Sales"
+          value={peso(totalSales)}
+          detail={`${validOrders.length} active/completed orders (customer paid)`}
         />
         <Kpi
-          label="Total Products"
-          value={String(products.length)}
-          detail="Database product records"
+          label="Sales Excluding VAT"
+          value={peso(salesExcludingVat)}
+          detail={`12% VAT deducted: ${peso(totalVat)}`}
         />
         <Kpi
           label="Items Sold"
           value={String(itemsSold)}
-          detail="Excluding cancelled orders"
+          detail={`Across ${products.length} catalog products`}
         />
         <Kpi
           label="Total Customers"
