@@ -1,4 +1,5 @@
 import { useState } from "react";
+import NotificationBell from "./NotificationBell";
 
 const nav = [
   { view: "dashboard", label: "Dashboard" },
@@ -92,7 +93,10 @@ export default function Shell({ view, onNavigate, onLogout, manager, organizatio
       <div className="workspace">
         <header className="topbar">
           <b>{orgName}</b>
-          <span>Currency: {currency} · VAT: {vatPercent}%</span>
+          <div className="topbar-right">
+            <span>Currency: {currency} · VAT: {vatPercent}%</span>
+            <NotificationBell onNavigate={onNavigate} />
+          </div>
         </header>
         <main>{children}</main>
       </div>
