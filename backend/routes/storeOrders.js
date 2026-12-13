@@ -16,6 +16,7 @@ import {
   buildReceiptPayload,
   createSignedProofUrl,
   getPaymentRecord,
+  refundOnlineOrderPayment,
   savePaymentRecord,
   saveReceiptRecord,
   uploadPaymentProofFile,
@@ -424,14 +425,25 @@ router.post("/:orderNumber/cancel", async (req, res, next) => {
       actorId: req.user.id,
     });
 
+    const { refunded, amount: refundAmount } = await refundOnlineOrderPayment({
+      order: orderRow,
+      actorId: req.user.id,
+      reason,
+    });
+
     const now = new Date().toISOString();
+    const cancelPatch = {
+      status: "Cancelled",
+      logistics_status: "Cancelled",
+      updated_at: now,
+    };
+    if (refunded) {
+      cancelPatch.payment_status = "refunded";
+    }
+
     const { data: updatedRow, error: updErr } = await supabaseAdmin
       .from("orders")
-      .update({
-        status: "Cancelled",
-        logistics_status: "Cancelled",
-        updated_at: now,
-      })
+      .update(cancelPatch)
       .eq("order_id", orderRow.order_id)
       .eq("user_id", req.user.id)
       .select("*, order_items(*)")
@@ -457,7 +469,11 @@ router.post("/:orderNumber/cancel", async (req, res, next) => {
     return res.json({
       order: mapped,
       restoredUnits,
-      message: "Order cancelled successfully.",
+      refunded,
+      refundAmount,
+      message: refunded
+        ? `Order cancelled and ₱${Number(refundAmount || 0).toLocaleString("en-PH")} online payment has been refunded.`
+        : "Order cancelled successfully.",
     });
   } catch (err) {
     return next(err);

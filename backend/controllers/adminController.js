@@ -21,6 +21,7 @@ import { getKv, setKv } from "../services/kvMeta.js";
 import {
   createSignedProofUrl,
   getPaymentRecord,
+  refundOnlineOrderPayment,
   savePaymentRecord,
 } from "../services/paymentProofs.js";
 import {
@@ -827,12 +828,19 @@ export async function updateOrderStatus(req, res, next) {
       return res.json({ order: { ...order, status_history: statusHistory, statusHistory } });
     }
 
+    let refunded = false;
     if (nextStatus === "Cancelled") {
       await releaseOrderInventory({
         orderId: id,
         orderNumber: order.order_number || id,
         actorId: req.user.id,
       });
+      const refundRes = await refundOnlineOrderPayment({
+        order,
+        actorId: req.user.id,
+        reason: cleanString(req.body?.notes || "", 300) || "Cancelled by manager",
+      });
+      refunded = refundRes.refunded;
     } else if (["Confirmed", "Processing", "Shipped", "Delivered"].includes(nextStatus)) {
       await allocateOrderInventory({
         orderId: id,
@@ -846,6 +854,7 @@ export async function updateOrderStatus(req, res, next) {
     const statusPatch = { status: nextStatus, updated_at: now };
     if (nextStatus === "Cancelled") {
       statusPatch.logistics_status = "Cancelled";
+      if (refunded) statusPatch.payment_status = "refunded";
     }
     const updated = unwrap(
       await supabaseAdmin
@@ -932,6 +941,14 @@ export async function updateOrderLogistics(req, res, next) {
           orderNumber: order.order_number || id,
           actorId: req.user.id,
         });
+        const refundRes = await refundOnlineOrderPayment({
+          order,
+          actorId: req.user.id,
+          reason: "Cancelled in Logistics",
+        });
+        if (refundRes.refunded) {
+          patch.payment_status = "refunded";
+        }
       }
     }
 

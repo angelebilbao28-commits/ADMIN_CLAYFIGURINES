@@ -225,3 +225,66 @@ export function buildReceiptPayload(mappedOrder, orgSettings = null, paymentReco
     },
   };
 }
+
+const PAID_ONLINE_STATUSES = new Set([
+  "pending_verification",
+  "approved",
+  "paid",
+  "verified",
+]);
+
+export async function refundOnlineOrderPayment({
+  order,
+  actorId = null,
+  reason = "Order cancelled",
+}) {
+  if (!order) return { refunded: false, amount: 0 };
+
+  const method = String(order.payment_method || "").trim();
+  if (!method || method.toLowerCase() === "cash on delivery") {
+    return { refunded: false, amount: 0 };
+  }
+
+  const existingPayment = await getPaymentRecord(order.order_id);
+  const currentPaymentStatus = String(
+    existingPayment?.status || order.payment_status || "unverified"
+  )
+    .trim()
+    .toLowerCase();
+
+  if (currentPaymentStatus === "refunded") {
+    return { refunded: true, amount: Number(order.total_amount || 0), alreadyRefunded: true };
+  }
+
+  const hasSubmittedProof =
+    PAID_ONLINE_STATUSES.has(currentPaymentStatus) ||
+    Boolean(existingPayment?.proof_file_path) ||
+    Boolean(order.payment_reference);
+
+  if (!hasSubmittedProof) {
+    return { refunded: false, amount: 0 };
+  }
+
+  const now = new Date().toISOString();
+  await savePaymentRecord({
+    orderId: order.order_id,
+    userId: order.user_id,
+    orderNumber: order.order_number,
+    paymentMethod: method,
+    paymentReference: existingPayment?.payment_reference || order.payment_reference || null,
+    amount: order.total_amount,
+    proofFilePath: existingPayment?.proof_file_path || null,
+    proofFileName: existingPayment?.proof_file_name || null,
+    status: "refunded",
+    reviewedBy: actorId || existingPayment?.reviewed_by || null,
+    reviewedAt: now,
+    reviewNotes: `Refunded automatically: ${reason}`,
+  });
+
+  await supabaseAdmin
+    .from("orders")
+    .update({ payment_status: "refunded", updated_at: now })
+    .eq("order_id", order.order_id);
+
+  return { refunded: true, amount: Number(order.total_amount || 0) };
+}
