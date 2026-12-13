@@ -200,7 +200,9 @@ export async function saveReceiptRecord(receipt) {
 export function buildReceiptPayload(mappedOrder, orgSettings = null, paymentRecord = null) {
   const vatRate = Number(orgSettings?.vat_rate ?? 0.12);
   const subtotal = Number(mappedOrder.subtotal || 0);
-  const taxAmount = Number(((subtotal * vatRate) / (1 + vatRate)).toFixed(2));
+  const discount = Number(mappedOrder.discount || 0);
+  const vatableAmount = Math.max(0, subtotal - discount);
+  const taxAmount = Number(((vatableAmount * vatRate) / (1 + vatRate)).toFixed(2));
 
   return {
     ...mappedOrder,

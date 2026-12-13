@@ -535,7 +535,7 @@ export default function Sales() {
             <div className="order-total">
               <span>
                 Subtotal {money(selected.subtotal)} · VAT included{" "}
-                {money((selected.subtotal * TAX_RATE) / (1 + TAX_RATE))} · Shipping {money(selected.shipping)} · Discount{" "}
+                {money((Math.max(0, selected.subtotal - selected.discount) * TAX_RATE) / (1 + TAX_RATE))} · Shipping {money(selected.shipping)} · Discount{" "}
                 {money(selected.discount)}
               </span>
               <strong>{money(selected.totalAmount)}</strong>
