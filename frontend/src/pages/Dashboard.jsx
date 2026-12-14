@@ -345,13 +345,8 @@ export default function Dashboard({ onNavigate, onLowStock }) {
     (order) => order.status !== "Cancelled" && !["Failed", "Refunded"].includes(order.paymentStatus)
   );
   const totalSales = validOrders.reduce((sum, order) => sum + order.totalAmount, 0);
-  const vatableSales = validOrders.reduce(
-    (sum, order) =>
-      sum + Math.max(0, (order.subtotal || order.totalAmount) - (order.discount || 0)),
-    0
-  );
-  const totalVat = (vatableSales * 0.12) / 1.12;
-  const salesExcludingVat = vatableSales - totalVat;
+  const totalVat = (totalSales * 0.12) / 1.12;
+  const salesExcludingVat = totalSales - totalVat;
   const itemsSold = validOrders.reduce(
     (sum, order) => sum + order.items.reduce((itemSum, item) => itemSum + item.quantity, 0),
     0
