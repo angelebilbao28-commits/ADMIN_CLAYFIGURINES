@@ -66,12 +66,14 @@ export default function Reports() {
     [orders, from, to]
   );
 
-  const valid = filtered.filter(
-    (order) =>
-      getOrderStatusLabel(order).toLowerCase() !== "cancelled" &&
-      getOrderReportStatus(order).toLowerCase() !== "cancelled" &&
-      !["failed", "refunded"].includes(order.payment_status?.toLowerCase() ?? "")
-  );
+  const valid = filtered.filter((order) => {
+    const os = getOrderStatusLabel(order).toLowerCase();
+    const ls = getOrderReportStatus(order).toLowerCase();
+    const ps = (order.payment_status || "").toLowerCase();
+    if (os === "cancelled" || ls === "cancelled") return false;
+    if (["failed", "refunded", "cancelled"].includes(ps)) return false;
+    return os === "completed" || os === "delivered" || ls === "delivered";
+  });
   const validIds = new Set(valid.map((order) => order.order_id));
   const filteredItems = items.filter((item) => validIds.has(item.order_id));
 
@@ -213,7 +215,7 @@ export default function Reports() {
             <Kpi
               label="Customer Payments"
               value={peso(revenue)}
-              detail="Total paid (excludes cancelled, failed, refunded)"
+              detail="Successful/delivered orders only (excludes pending & cancelled)"
             />
             <Kpi label="Orders" value={String(filtered.length)} detail="Selected date range" />
             <Kpi

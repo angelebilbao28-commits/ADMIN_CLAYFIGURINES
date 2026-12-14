@@ -253,11 +253,15 @@ export default function Sales() {
         .includes(normalizedQuery)
   );
 
-  const isOrderValidForSales = (order) =>
-    String(order.orderStatus || "").toLowerCase() !== "cancelled" &&
-    String(order.logisticsStatus || "").toLowerCase() !== "cancelled" &&
-    String(order.status || "").toLowerCase() !== "cancelled" &&
-    !["failed", "refunded", "cancelled"].includes(String(order.paymentStatus || "").toLowerCase());
+  const isOrderValidForSales = (order) => {
+    const os = String(order.orderStatus || "").toLowerCase();
+    const ls = String(order.logisticsStatus || "").toLowerCase();
+    const st = String(order.status || "").toLowerCase();
+    const ps = String(order.paymentStatus || "").toLowerCase();
+    if (os === "cancelled" || ls === "cancelled" || st === "cancelled") return false;
+    if (["failed", "refunded", "cancelled"].includes(ps)) return false;
+    return os === "completed" || os === "delivered" || ls === "delivered";
+  };
 
   const now = new Date();
   const monthlyOrders = orders.filter((order) => {
@@ -348,13 +352,13 @@ export default function Sales() {
             <Kpi
               label="Monthly Revenue"
               value={money(monthlyRevenue)}
-              detail={`${monthlyOrders.length} non-cancelled orders this month`}
+              detail={`${monthlyOrders.length} successful/delivered orders this month`}
             />
             <Kpi label="Total Orders" value={String(orders.length)} detail="Actual database records" />
             <Kpi
               label="Average Order Value"
               value={money(Math.round(averageOrder))}
-              detail="Excludes cancelled orders"
+              detail="Successful/delivered orders only"
             />
           </div>
 

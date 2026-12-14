@@ -344,14 +344,16 @@ export default function Dashboard({ onNavigate, onLowStock }) {
     );
   }
 
-  // Exclude cancelled, failed, and refunded orders from actual completed sales totals
-  const validOrders = filteredOrders.filter(
-    (order) =>
-      String(order.orderStatus || "").toLowerCase() !== "cancelled" &&
-      String(order.logisticsStatus || "").toLowerCase() !== "cancelled" &&
-      String(order.status || "").toLowerCase() !== "cancelled" &&
-      !["failed", "refunded", "cancelled"].includes(String(order.paymentStatus || "").toLowerCase())
-  );
+  // Only include successful (Completed / Delivered) orders in sales totals
+  const validOrders = filteredOrders.filter((order) => {
+    const os = String(order.orderStatus || "").toLowerCase();
+    const ls = String(order.logisticsStatus || "").toLowerCase();
+    const st = String(order.status || "").toLowerCase();
+    const ps = String(order.paymentStatus || "").toLowerCase();
+    if (os === "cancelled" || ls === "cancelled" || st === "cancelled") return false;
+    if (["failed", "refunded", "cancelled"].includes(ps)) return false;
+    return os === "completed" || os === "delivered" || ls === "delivered";
+  });
   const totalSales = validOrders.reduce((sum, order) => sum + order.totalAmount, 0);
   const totalVat = (totalSales * 0.12) / 1.12;
   const salesExcludingVat = totalSales - totalVat;
@@ -530,7 +532,7 @@ export default function Dashboard({ onNavigate, onLowStock }) {
         <Kpi
           label="Total Sales"
           value={peso(totalSales)}
-          detail={`${validOrders.length} active/completed orders (customer paid)`}
+          detail={`${validOrders.length} successful/delivered orders (excludes pending & cancelled)`}
         />
         <Kpi
           label="Sales Excluding VAT"
