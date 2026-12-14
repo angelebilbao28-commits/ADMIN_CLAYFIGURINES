@@ -40,6 +40,12 @@ function normalizeSalesRecords(orderRows, itemRows) {
       const id = rowString(row, ["id", "order_id"], `order-${index}`);
       const items = normalizedItems.filter((item) => item.orderId === id);
       const storedTotal = rowNumber(row, ["total_amount", "total", "grand_total", "amount"]);
+      const rawOrderStatus = displayStatus(rowString(row, ["order_status", "status"], "Pending"));
+      const rawLogisticsStatus = rowString(row, ["logistics_status"], "") || "Order Placed";
+      const isCancelled =
+        rawOrderStatus.toLowerCase() === "cancelled" ||
+        rawLogisticsStatus.toLowerCase() === "cancelled";
+
       return {
         id,
         orderNumber: rowString(row, ["order_number", "order_no", "reference_number", "transaction_id"], id),
@@ -53,11 +59,9 @@ function normalizeSalesRecords(orderRows, itemRows) {
         totalAmount: storedTotal || items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
         paymentMethod: rowString(row, ["payment_method", "payment_type"], "Not provided"),
         paymentStatus: displayStatus(rowString(row, ["payment_status"], "Unverified")),
-        status:
-          displayStatus(rowString(row, ["order_status", "status"], "Pending")) === "Cancelled"
-            ? "Cancelled"
-            : rowString(row, ["logistics_status"], "") ||
-              displayStatus(rowString(row, ["order_status", "status"], "Order Placed")),
+        orderStatus: isCancelled ? "Cancelled" : rawOrderStatus,
+        logisticsStatus: isCancelled ? "Cancelled" : rawLogisticsStatus,
+        status: isCancelled ? "Cancelled" : rawLogisticsStatus,
         items,
       };
     })
@@ -340,9 +344,13 @@ export default function Dashboard({ onNavigate, onLowStock }) {
     );
   }
 
-  // Exclude cancelled orders from actual completed sales totals
+  // Exclude cancelled, failed, and refunded orders from actual completed sales totals
   const validOrders = filteredOrders.filter(
-    (order) => order.status !== "Cancelled" && !["Failed", "Refunded"].includes(order.paymentStatus)
+    (order) =>
+      String(order.orderStatus || "").toLowerCase() !== "cancelled" &&
+      String(order.logisticsStatus || "").toLowerCase() !== "cancelled" &&
+      String(order.status || "").toLowerCase() !== "cancelled" &&
+      !["failed", "refunded", "cancelled"].includes(String(order.paymentStatus || "").toLowerCase())
   );
   const totalSales = validOrders.reduce((sum, order) => sum + order.totalAmount, 0);
   const totalVat = (totalSales * 0.12) / 1.12;

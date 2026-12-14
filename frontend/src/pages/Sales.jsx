@@ -253,6 +253,12 @@ export default function Sales() {
         .includes(normalizedQuery)
   );
 
+  const isOrderValidForSales = (order) =>
+    String(order.orderStatus || "").toLowerCase() !== "cancelled" &&
+    String(order.logisticsStatus || "").toLowerCase() !== "cancelled" &&
+    String(order.status || "").toLowerCase() !== "cancelled" &&
+    !["failed", "refunded", "cancelled"].includes(String(order.paymentStatus || "").toLowerCase());
+
   const now = new Date();
   const monthlyOrders = orders.filter((order) => {
     const date = new Date(order.orderDate);
@@ -260,11 +266,11 @@ export default function Sales() {
       !Number.isNaN(date.getTime()) &&
       date.getMonth() === now.getMonth() &&
       date.getFullYear() === now.getFullYear() &&
-      order.status !== "Cancelled"
+      isOrderValidForSales(order)
     );
   });
   const monthlyRevenue = monthlyOrders.reduce((sum, order) => sum + order.totalAmount, 0);
-  const completedOrders = orders.filter((order) => order.status !== "Cancelled");
+  const completedOrders = orders.filter(isOrderValidForSales);
   const averageOrder = completedOrders.length
     ? completedOrders.reduce((sum, order) => sum + order.totalAmount, 0) / completedOrders.length
     : 0;
